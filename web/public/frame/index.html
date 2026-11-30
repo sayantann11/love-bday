@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="robots" content="noindex">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Our Little Window</title>
+<link rel="manifest" href="/frame/manifest.webmanifest">
+<link rel="stylesheet" href="/frame/frame.css">
+</head>
+<body>
+<div id="app">
+  <div id="slides">
+    <div class="slide" id="s0"><div class="bg"></div><img alt=""></div>
+    <div class="slide" id="s1"><div class="bg"></div><img alt=""></div>
+  </div>
+  <div id="empty" hidden><div><div class="big-heart">&#10084;</div><p class="serif" id="empty-text"></p></div></div>
+  <div id="scrim"></div>
+  <div id="overlay">
+    <div id="caption" class="serif"></div>
+    <div id="clock">--:--</div>
+    <div id="date"></div>
+    <div id="bday" class="serif"></div>
+    <div id="countdown"></div>
+  </div>
+  <div id="birthday-banner" class="serif" hidden></div>
+  <canvas id="confetti"></canvas>
+  <button id="letters" class="round" aria-label="Messages" hidden>&#9993;</button>
+  <button id="tou" class="round" aria-label="Thinking of you">
+    <svg class="ring" viewBox="0 0 76 76"><circle cx="38" cy="38" r="36"></circle></svg>
+    <svg class="heart" viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+  </button>
+  <button id="offline" hidden>Offline &middot; tap to connect Wi-Fi</button>
+  <div id="night" hidden><div class="night-clock"></div><div class="night-text serif"></div></div>
+  <div id="heart-screen" hidden>
+    <button id="heart-btn" aria-label="Open message">
+      <svg viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+    </button>
+    <p class="serif">You have a new message<span>tap the heart</span></p>
+  </div>
+  <div id="message" class="md" hidden>
+    <div class="msg-date"></div>
+    <div class="msg-body serif"><div></div></div>
+    <div class="msg-audio" hidden><button id="audio-btn">&#9654; Play voice note</button></div>
+    <div class="msg-nav">
+      <button id="msg-prev" aria-label="Older">&#8249;</button>
+      <button id="msg-close">Close &#10084;</button>
+      <button id="msg-next" aria-label="Newer">&#8250;</button>
+    </div>
+  </div>
+  <div id="toast"></div>
+  <div id="pair" hidden><div><h1 class="serif">Our Little Window</h1><p id="pair-text"></p></div></div>
+</div>
+<script src="/frame/frame.js"></script>
+</body>
+</html>

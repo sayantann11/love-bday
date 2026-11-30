@@ -3,7 +3,7 @@
 A birthday gift for Ishu: an old Android phone turned into a dedicated photo frame. It shows our photos, counts down to her birthday (16 December), and lights up a beating heart when a new message arrives.
 
 ```
-web/        Next.js (App Router, TypeScript, Tailwind): dashboard, frame API, later the /frame page
+web/        Next.js dashboard + frame API; the /frame page itself is plain static HTML/JS in web/public/frame
 supabase/   SQL migrations (tables, RLS, private storage bucket)
 docs/       Setup checklists and API notes
 android/    Kotlin kiosk app (Phase 4)
@@ -12,7 +12,7 @@ android/    Kotlin kiosk app (Phase 4)
 ## Status
 
 - [x] Phase 1: backend + dashboard ([setup & test checklist](docs/phase1-setup.md), [API](docs/api.md))
-- [ ] Phase 2: frame page
+- [x] Phase 2: frame page ([how it works & how to test](docs/phase2-frame.md))
 - [ ] Phase 3: Telegram bot
 - [ ] Phase 4: Android kiosk app
 - [ ] Phase 5: polish & hardening

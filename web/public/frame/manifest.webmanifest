@@ -1,0 +1,10 @@
+{
+  "name": "Our Little Window",
+  "short_name": "Window",
+  "start_url": "/frame",
+  "scope": "/",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#000000",
+  "theme_color": "#000000"
+}
