@@ -1,0 +1,43 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Offline</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #1a0d12; color: #fbe9ee;
+    font-family: Georgia, "Times New Roman", serif; }
+  body { display: flex; align-items: center; justify-content: center; text-align: center; }
+  .box { padding: 32px; max-width: 80%; }
+  .heart { font-size: 72px; color: #e0566f; animation: beat 1.4s ease-in-out infinite; }
+  h1 { font-weight: normal; font-size: 28px; margin: 16px 0 8px; }
+  p { font-family: sans-serif; font-size: 16px; opacity: .75; margin: 0 0 28px; }
+  a { display: inline-block; margin: 6px; padding: 14px 22px; border-radius: 999px;
+    font-family: sans-serif; font-size: 16px; text-decoration: none; color: #fff; background: #e0566f; }
+  a.ghost { background: transparent; border: 1px solid rgba(251,233,238,.5); }
+  @keyframes beat { 0%,100% { transform: scale(1); } 15% { transform: scale(1.15); } 30% { transform: scale(1); } }
+</style>
+</head>
+<body>
+<div class="box">
+  <div class="heart">&#10084;</div>
+  <h1>Waiting for Wi-Fi</h1>
+  <p id="msg">The frame will reconnect by itself.</p>
+  <a href="olw://wifi" id="wifi">Connect Wi-Fi</a>
+  <a href="olw://retry" class="ghost">Try again</a>
+</div>
+<script>
+  var n = 15;
+  setInterval(function () {
+    n = n > 1 ? n - 1 : 15;
+    document.getElementById("msg").textContent = "Trying again in " + n + " s";
+  }, 1000);
+  document.getElementById("wifi").onclick = function (e) {
+    if (window.FrameNative && window.FrameNative.openWifiSettings) {
+      e.preventDefault();
+      window.FrameNative.openWifiSettings();
+    }
+  };
+</script>
+</body>
+</html>
