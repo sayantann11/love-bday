@@ -1,0 +1,116 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Tulika OS</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  #console { position: absolute; left: 0; right: 0; top: 0; padding: 28px 22px;
+    font: 13px/1.7 "Droid Sans Mono", "Roboto Mono", monospace; color: #c9b8be; transition: opacity .5s; }
+  #console div { white-space: pre-wrap; word-break: break-word; }
+  .ok { color: #ff7a93; }
+  .wait { color: #f3c969; }
+  .dim { color: #6d5a61; }
+  .head { color: #fff; }
+  .cursor { display: inline-block; width: 8px; height: 14px; background: #ff7a93; vertical-align: -2px;
+    animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  #logo { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; opacity: 0; transition: opacity .8s; }
+  #logo.show { opacity: 1; }
+  .heart { width: 84px; height: 84px; animation: beat 1.3s ease-in-out infinite; }
+  .name { margin-top: 22px; font: 300 40px/1 Georgia, "Times New Roman", serif; color: #fff; letter-spacing: 2px; }
+  .name b { font-weight: 400; color: #ff7a93; }
+  .ver { margin-top: 10px; font: 12px/1 "Roboto Mono", monospace; color: #8a7479; letter-spacing: 3px; }
+  .bar { margin-top: 38px; width: 160px; height: 3px; border-radius: 2px; background: #2a1d21; overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #e0566f, #ffb3c1);
+    transition: width 1.8s ease-in-out; }
+  @keyframes beat { 0%,100% { transform: scale(1); } 14% { transform: scale(1.14); } 28% { transform: scale(1); }
+    42% { transform: scale(1.08); } 56% { transform: scale(1); } }
+</style>
+</head>
+<body>
+<div id="console"></div>
+<div id="logo">
+  <svg class="heart" viewBox="0 0 24 24"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#ff8fa3"/><stop offset="1" stop-color="#d63c5e"/></linearGradient></defs>
+    <path fill="url(#g)" d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+  <div class="name">Tulika <b>OS</b></div>
+  <div class="ver">VERSION 26.12.16</div>
+  <div class="bar"><i id="bar"></i></div>
+</div>
+<script>
+(function () {
+  var native = window.FrameNative;
+  function wifi() {
+    try { return JSON.parse(native.wifiStatus()); } catch (e) { return null; }
+  }
+  // Days until 16 December in India time.
+  function birthdayLine() {
+    var ist = new Date(Date.now() + 330 * 60000);
+    var y = ist.getUTCFullYear(), m = ist.getUTCMonth(), d = ist.getUTCDate();
+    if (m === 11 && d === 16) return ["ok", "Birthday mode ...... ON ❤"];
+    var today = Date.UTC(y, m, d);
+    var next = Date.UTC(y, 11, 16);
+    if (next < today) next = Date.UTC(y + 1, 11, 16);
+    var n = Math.round((next - today) / 86400000);
+    return ["ok", "Birthday in ...... " + n + (n === 1 ? " day" : " days")];
+  }
+  var w = wifi();
+  var net = w && w.connected
+    ? ["ok", "Wi-Fi ...... " + (w.ssid || "connected")]
+    : ["wait", "Wi-Fi ...... searching"];
+  var lines = [
+    ["head", "Tulika OS 26.12.16 (heart-kernel 2000.12.16)"],
+    ["dim", "Copyright (c) Sayantan. Built with love, for Ishu."],
+    ["", ""],
+    ["ok", "Booting with love"],
+    ["ok", "Checking heart ...... beating"],
+    ["ok", "Mounting /memories"],
+    ["ok", "Loading kuchu-puchu module"],
+    ["ok", "Calibrating smiles .... 100%"],
+    net,
+    birthdayLine(),
+    ["ok", "Starting Our Little Window"]
+  ];
+  var box = document.getElementById("console");
+  var i = 0;
+  function next() {
+    if (i >= lines.length) { setTimeout(showLogo, 450); return; }
+    var l = lines[i++];
+    var div = document.createElement("div");
+    if (l[0] === "ok" || l[0] === "wait") {
+      var tag = document.createElement("span");
+      tag.className = l[0];
+      tag.textContent = l[0] === "ok" ? "[  OK  ] " : "[ WAIT ] ";
+      div.appendChild(tag);
+      div.appendChild(document.createTextNode(l[1]));
+    } else {
+      div.className = l[0];
+      div.textContent = l[1] || " ";
+    }
+    var cur = box.querySelector(".cursor");
+    if (cur) cur.parentNode.removeChild(cur);
+    var c = document.createElement("span"); c.className = "cursor";
+    div.appendChild(c);
+    box.appendChild(div);
+    setTimeout(next, i < 3 ? 380 : 230 + Math.random() * 260);
+  }
+  function showLogo() {
+    box.style.opacity = "0";
+    setTimeout(function () {
+      document.getElementById("logo").className = "show";
+      setTimeout(function () { document.getElementById("bar").style.width = "100%"; }, 200);
+      setTimeout(done, 2600);
+    }, 450);
+  }
+  function done() {
+    try { native.bootDone(); } catch (e) {}
+  }
+  setTimeout(next, 500);
+})();
+</script>
+</body>
+</html>

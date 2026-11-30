@@ -1,0 +1,200 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Wi-Fi</title>
+<style>
+  html, body { margin: 0; min-height: 100%; background: #140a0e; color: #fbe9ee;
+    font-family: Roboto, "Helvetica Neue", sans-serif; -webkit-tap-highlight-color: transparent; }
+  header { display: flex; align-items: center; padding: 22px 20px 8px; }
+  header h1 { flex: 1; margin: 0; font: 400 26px/1.2 Georgia, "Times New Roman", serif; }
+  header h1 small { display: block; font: 12px/1.6 "Roboto Mono", monospace; letter-spacing: 2px; color: #8a7479; }
+  .btn { border: 0; border-radius: 999px; padding: 12px 20px; font-size: 15px; color: #fff; background: #e0566f; }
+  .btn.ghost { background: transparent; border: 1px solid rgba(251,233,238,.35); }
+  .btn:active { opacity: .7; }
+  #status { margin: 6px 20px 14px; padding: 12px 16px; border-radius: 14px; background: #22141a; font-size: 14px; }
+  #status.on { background: #1f2b22; color: #b8f0c4; }
+  ul { list-style: none; margin: 0; padding: 0 12px 120px; }
+  li { display: flex; align-items: center; padding: 16px 12px; border-bottom: 1px solid #24161c; font-size: 17px; }
+  li:active { background: #22141a; }
+  li .ssid { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  li .tag { font-size: 12px; color: #8fe0a0; margin-left: 8px; }
+  li .lock { margin-left: 10px; opacity: .7; font-size: 14px; }
+  .bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 16px; margin-right: 14px; }
+  .bars i { display: block; width: 4px; background: #4a363d; border-radius: 1px; }
+  .bars i.on { background: #ff7a93; }
+  .muted { color: #8a7479; text-align: center; padding: 30px 20px; font-size: 15px; }
+  #sheet { position: fixed; left: 0; right: 0; top: 0; padding: 24px 20px 22px; background: #22141a;
+    border-radius: 0 0 22px 22px; box-shadow: 0 10px 40px rgba(0,0,0,.6); transform: translateY(-110%);
+    transition: transform .25s ease; }
+  #sheet.open { transform: translateY(0); }
+  #sheet h2 { margin: 0 0 14px; font: 400 22px/1.3 Georgia, serif; word-break: break-word; }
+  input { box-sizing: border-box; width: 100%; padding: 14px 16px; margin-bottom: 12px; border-radius: 12px;
+    border: 1px solid #4a363d; background: #140a0e; color: #fff; font-size: 17px; outline: none; }
+  input:focus { border-color: #ff7a93; }
+  select { width: 100%; padding: 12px; margin-bottom: 12px; border-radius: 12px; background: #140a0e; color: #fff;
+    border: 1px solid #4a363d; font-size: 15px; }
+  .row { display: flex; align-items: center; justify-content: space-between; margin-top: 4px; }
+  .row label { font-size: 14px; color: #c9b8be; }
+  #msg { min-height: 20px; margin: 4px 0 12px; font-size: 14px; color: #f3c969; }
+  #msg.err { color: #ff8f8f; }
+  #msg.good { color: #8fe0a0; }
+  footer { position: fixed; left: 0; right: 0; bottom: 0; padding: 14px 20px 22px; display: flex;
+    justify-content: space-between; background: linear-gradient(transparent, #140a0e 40%); }
+  .link { background: none; border: 0; color: #8a7479; font-size: 14px; text-decoration: underline; }
+</style>
+</head>
+<body>
+<header>
+  <h1><small>TULIKA OS · SETTINGS</small>Wi-Fi</h1>
+  <button class="btn ghost" id="home">Done</button>
+</header>
+<div id="status">Checking…</div>
+<ul id="list"><li class="muted" style="display:block">Looking for networks…</li></ul>
+
+<div id="sheet">
+  <h2 id="title">Network</h2>
+  <input id="ssid" placeholder="Network name" autocomplete="off" autocapitalize="none" style="display:none">
+  <select id="sec" style="display:none">
+    <option value="psk">WPA / WPA2 password</option>
+    <option value="sae">WPA3 password</option>
+    <option value="open">No password</option>
+  </select>
+  <input id="pass" type="password" placeholder="Password" autocomplete="off" autocapitalize="none">
+  <div class="row"><label><input type="checkbox" id="show" style="width:auto;margin:0 6px 0 0"> Show password</label></div>
+  <div id="msg"></div>
+  <div class="row">
+    <button class="btn ghost" id="cancel">Cancel</button>
+    <button class="btn" id="join">Join</button>
+  </div>
+</div>
+
+<footer>
+  <button class="link" id="other">Other network…</button>
+  <button class="link" id="system">Android Wi-Fi settings</button>
+</footer>
+
+<script>
+(function () {
+  var N = window.FrameNative;
+  var $ = function (id) { return document.getElementById(id); };
+  var target = null;   // {ssid, security}
+  var joining = false;
+
+  // Java bridge methods are called directly (not via apply) for old WebViews.
+  function call(fn, a, b, c) {
+    try {
+      if (!N || !N[fn]) return null;
+      if (arguments.length === 4) return N[fn](a, b, c);
+      return N[fn]();
+    } catch (e) { return null; }
+  }
+  function json(s, fb) { try { return JSON.parse(s); } catch (e) { return fb; } }
+
+  function renderStatus() {
+    var st = json(call("wifiStatus"), {});
+    var el = $("status");
+    if (st.connected && st.ssid) { el.className = "on"; el.textContent = "Connected to " + st.ssid + " ❤"; }
+    else if (st.connected) { el.className = "on"; el.textContent = "Connected to the internet ❤"; }
+    else if (st.enabled === false) { el.className = ""; el.textContent = "Wi-Fi is off. Turning it on…"; }
+    else { el.className = ""; el.textContent = "Not connected. Pick your network below."; }
+    return st;
+  }
+
+  function bars(level) {
+    var h = "";
+    for (var i = 1; i <= 4; i++) h += '<i class="' + (level >= i ? "on" : "") + '" style="height:' + (i * 4) + 'px"></i>';
+    return '<span class="bars">' + h + "</span>";
+  }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+
+  function renderList() {
+    var nets = json(call("wifiList"), []);
+    var ul = $("list");
+    if (!nets.length) { ul.innerHTML = '<li class="muted" style="display:block">Looking for networks…</li>'; return; }
+    ul.innerHTML = "";
+    nets.forEach(function (n) {
+      var li = document.createElement("li");
+      li.innerHTML = bars(n.level) + '<span class="ssid">' + esc(n.ssid) + "</span>" +
+        (n.current ? '<span class="tag">connected</span>' : "") +
+        (n.security !== "open" ? '<span class="lock">🔒</span>' : "");
+      li.onclick = function () { openSheet(n.ssid, n.security); };
+      ul.appendChild(li);
+    });
+  }
+
+  function msg(text, cls) { $("msg").textContent = text || ""; $("msg").className = cls || ""; }
+
+  function openSheet(ssid, security) {
+    if (security === "eap") { msg(""); alertSheet(ssid, "This is a work/enterprise network. Use Android Wi-Fi settings below."); return; }
+    target = { ssid: ssid, security: security };
+    var manual = ssid === null;
+    $("title").textContent = manual ? "Other network" : ssid;
+    $("ssid").style.display = manual ? "block" : "none";
+    $("sec").style.display = manual ? "block" : "none";
+    $("ssid").value = "";
+    $("pass").value = "";
+    $("pass").style.display = security === "open" ? "none" : "block";
+    $("join").style.display = "inline-block";
+    msg("");
+    $("sheet").className = "open";
+    setTimeout(function () { (manual ? $("ssid") : security === "open" ? $("join") : $("pass")).focus(); }, 260);
+  }
+  function alertSheet(ssid, text) {
+    target = null;
+    $("title").textContent = ssid;
+    $("ssid").style.display = $("sec").style.display = $("pass").style.display = "none";
+    $("join").style.display = "none";
+    msg(text, "err");
+    $("sheet").className = "open";
+  }
+  function closeSheet() { if (joining) return; $("sheet").className = ""; target = null; document.activeElement && document.activeElement.blur(); }
+
+  function join() {
+    if (!target || joining) return;
+    var ssid = target.ssid === null ? $("ssid").value.trim() : target.ssid;
+    var sec = target.ssid === null ? $("sec").value : target.security;
+    var pass = $("pass").value;
+    if (!ssid) { msg("Type the network name.", "err"); return; }
+    if (sec !== "open" && sec !== "wep" && pass.length < 8) { msg("Wi-Fi passwords have at least 8 characters.", "err"); return; }
+    var r = call("wifiConnect", ssid, pass, sec) || "error:bridge";
+    if (r !== "ok") { msg("Couldn't add this network (" + r.replace("error:", "") + "). Try Android Wi-Fi settings.", "err"); return; }
+    joining = true;
+    $("join").style.display = "none";
+    msg("Connecting to " + ssid + "…");
+    var t0 = Date.now();
+    var timer = setInterval(function () {
+      var st = renderStatus();
+      if (st.connected && (!st.ssid || st.ssid === ssid)) {
+        clearInterval(timer);
+        msg("Connected ❤ Going back to your photos…", "good");
+        setTimeout(function () { call("goHome"); }, 1500);
+      } else if (Date.now() - t0 > 25000) {
+        clearInterval(timer);
+        joining = false;
+        $("join").style.display = "inline-block";
+        msg("Couldn't connect. Check the password and try again.", "err");
+      }
+    }, 1000);
+  }
+
+  $("home").onclick = function () { call("goHome"); };
+  $("cancel").onclick = closeSheet;
+  $("join").onclick = join;
+  $("pass").onkeydown = function (e) { if (e.keyCode === 13) join(); };
+  $("show").onchange = function () { $("pass").type = this.checked ? "text" : "password"; };
+  $("sec").onchange = function () { $("pass").style.display = this.value === "open" ? "none" : "block"; };
+  $("other").onclick = function () { openSheet(null, "psk"); };
+  $("system").onclick = function () { call("openSystemWifi"); };
+
+  if (!N) { $("status").textContent = "Open this inside the frame app."; return; }
+  call("wifiPrepare");
+  renderStatus();
+  setTimeout(renderList, 1500);
+  setInterval(function () { if (!joining) renderStatus(); }, 3000);
+  setInterval(function () { if (!target) { call("wifiScan"); setTimeout(renderList, 1500); } }, 8000);
+})();
+</script>
+</body>
+</html>
