@@ -1,0 +1,36 @@
+export const TIMEZONE = "Asia/Kolkata";
+
+/** "2026-12-16T00:00" typed in the dashboard means IST, not the server's zone. */
+export function istLocalToDate(value: string): Date {
+  const withSeconds = value.length === 16 ? `${value}:00` : value;
+  const date = new Date(`${withSeconds}+05:30`);
+  if (Number.isNaN(date.getTime())) throw new Error("Invalid date/time");
+  return date;
+}
+
+export function formatIst(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  return new Intl.DateTimeFormat("en-IN", {
+    timeZone: TIMEZONE,
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(new Date(iso));
+}
+
+/** Days from today (IST) until the next occurrence of a yearly date, and the age turned then. */
+export function nextBirthday(birthday: string, now = new Date()) {
+  const [by, bm, bd] = birthday.split("-").map(Number);
+  const todayIst = new Intl.DateTimeFormat("en-CA", { timeZone: TIMEZONE }).format(now); // YYYY-MM-DD
+  const [ty, tm, td] = todayIst.split("-").map(Number);
+  const today = Date.UTC(ty, tm - 1, td);
+  let year = ty;
+  if (Date.UTC(year, bm - 1, bd) < today) year += 1;
+  const days = Math.round((Date.UTC(year, bm - 1, bd) - today) / 86_400_000);
+  return { days, turning: year - by, isToday: days === 0 };
+}
+
+export function ordinal(n: number): string {
+  const s = ["th", "st", "nd", "rd"];
+  const v = n % 100;
+  return n + (s[(v - 20) % 10] || s[v] || s[0]);
+}
