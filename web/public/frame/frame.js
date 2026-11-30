@@ -120,6 +120,16 @@
     }, function (e) { clearTimeout(timer); throw e; });
   }
 
+  function sendItem(item) {
+    switch (item.kind) {
+      case "opened": return api("/api/frame/messages/" + item.id + "/opened", { method: "POST" });
+      case "react": return api("/api/frame/messages/" + item.id + "/react", { method: "POST", json: { emoji: item.emoji } });
+      case "note_opened": return api("/api/frame/notes/" + item.id + "/opened", { method: "POST" });
+      case "answer": return api("/api/frame/answer", { method: "POST", json: item.body });
+      default: return api("/api/frame/ping", { method: "POST", json: { kind: "thinking_of_you", payload: { pressed_at: item.at } } });
+    }
+  }
+
   function saveOutbox() { store.set("frame.outbox", JSON.stringify(outbox.slice(-50))); }
   function enqueue(item) { outbox.push(item); saveOutbox(); flushOutbox(); }
 
@@ -131,9 +141,7 @@
     var chain = Promise.resolve();
     items.forEach(function (item) {
       chain = chain.then(function () {
-        var p = item.kind === "opened"
-          ? api("/api/frame/messages/" + item.id + "/opened", { method: "POST" })
-          : api("/api/frame/ping", { method: "POST", json: { kind: "thinking_of_you", payload: { pressed_at: item.at } } });
+        var p = sendItem(item);
         return p.then(function (res) { if (res.status >= 500) left.push(item); }, function () { left.push(item); });
       });
     });
@@ -194,6 +202,7 @@
     onPhotosChanged();
     renderMessages();
     tick();
+    emit("state", s);
   }
 
   function setOnline(v) {
@@ -210,8 +219,28 @@
   var slides = [$("s0"), $("s1")];
   var front = -1, idx = -1, currentId = null, slideTimer = null, loading = false;
 
-  function photos() { return ((state && state.photos) || []).filter(function (p) { return !!p.url; }); }
-  function paused() { return nightOn || messageOpen; }
+  function rawPhotos() { return ((state && state.photos) || []).filter(function (p) { return !!p.url; }); }
+  function yearsAgoToday(p) {
+    if (!p.memory_date || !feature("on_this_day")) return 0;
+    var m = parseDate(p.memory_date), t = ist(now());
+    return m.m === t.m && m.d === t.d && m.y < t.y ? t.y - m.y : 0;
+  }
+  // "On this day" photos come back every third slide.
+  function photos() {
+    var all = rawPhotos();
+    var otd = all.filter(yearsAgoToday);
+    if (!otd.length || otd.length === all.length) return all;
+    var rest = all.filter(function (p) { return !yearsAgoToday(p); });
+    var out = [], j = 0;
+    rest.forEach(function (p, i) {
+      out.push(p);
+      if (i % 2 === 1) { out.push(otd[j % otd.length]); j++; }
+    });
+    if (!j) out.push(otd[0]);
+    return out;
+  }
+  var holds = 0; // full-screen extras (surprise, gift, apps) pause the slideshow and night mode
+  function paused() { return nightOn || messageOpen || holds > 0; }
 
   function preload(url) {
     return new Promise(function (resolve, reject) {
@@ -286,6 +315,13 @@
   function renderCaption(p) {
     var el = $("caption");
     el.textContent = p.caption || "";
+    var ago = yearsAgoToday(p);
+    if (ago) {
+      var badge = document.createElement("span");
+      badge.className = "otd";
+      badge.textContent = "\u2728 " + (ago === 1 ? "1 year" : ago + " years") + " ago today";
+      el.insertBefore(badge, el.firstChild);
+    }
     if (p.memory_date) {
       var when = document.createElement("span");
       when.className = "when";
@@ -343,6 +379,7 @@
 
     $("tou").hidden = !feature("thinking_of_you");
     updateNight(t);
+    emit("tick", t);
   }
 
   // ------------------------------------------------------------- night ---
@@ -351,7 +388,7 @@
     var s = settings();
     var inNight = !!s && feature("night_mode") &&
       inWindow(t.h * 60 + t.min, minutesOf(s.night_start), minutesOf(s.night_end));
-    var on = inNight && Date.now() > wakeUntil && !messageOpen;
+    var on = inNight && Date.now() > wakeUntil && !messageOpen && holds === 0;
     var text = wasBirthday ? "Happy birthday, " + name() + " ❤ sweet dreams" : "Good night, " + name() + " ❤";
     document.querySelector("#night .night-text").textContent = text;
     if (on === nightOn) { if (on) applyNightBrightness(); return; }
@@ -411,10 +448,52 @@
       playAudio();
     }
 
+    renderReactions(m);
+
     if (!m.opened_at && !openedLocal[m.id]) {
       openedLocal[m.id] = new Date().toISOString();
       store.set("frame.opened", JSON.stringify(openedLocal));
       enqueue({ kind: "opened", id: m.id });
+    }
+  }
+
+  var REACTIONS = ["\u2764\ufe0f", "\ud83d\ude18", "\ud83d\ude02", "\ud83e\udd7a", "\ud83e\udd17", "\ud83d\ude0d"];
+  var reactedLocal = store.json("frame.reacted", {});
+  function renderReactions(m) {
+    var row = $("reactions");
+    row.innerHTML = "";
+    row.hidden = !feature("reactions");
+    var current = reactedLocal[m.id] || m.reaction;
+    REACTIONS.forEach(function (e) {
+      var b = document.createElement("button");
+      b.textContent = e;
+      if (e === current) b.className = "on";
+      b.addEventListener("click", function () {
+        if (reactedLocal[m.id] === e) return;
+        reactedLocal[m.id] = e;
+        store.set("frame.reacted", JSON.stringify(reactedLocal));
+        enqueue({ kind: "react", id: m.id, emoji: e });
+        renderReactions(m);
+        burst(e);
+      });
+      row.appendChild(b);
+    });
+  }
+  function burst(glyph) {
+    var app = $("app");
+    for (var i = 0; i < 7; i++) {
+      (function (i) {
+        setTimeout(function () {
+          var h = document.createElement("span");
+          h.className = "float-heart";
+          h.textContent = glyph;
+          h.style.right = "auto";
+          h.style.left = (20 + Math.random() * 60) + "%";
+          h.style.bottom = "120px";
+          app.appendChild(h);
+          setTimeout(function () { if (h.parentNode) h.parentNode.removeChild(h); }, 2800);
+        }, i * 90);
+      })(i);
     }
   }
 
@@ -553,7 +632,7 @@
       else { confettiRunning = false; ctx.clearRect(0, 0, w, h); }
     })();
   }
-  $("birthday-banner").addEventListener("click", function () { confetti(6000); });
+  $("birthday-banner").addEventListener("click", function () { confetti(6000); emit("banner"); });
   setInterval(function () { if (wasBirthday && !nightOn) confetti(8000); }, 20 * 60000);
 
   // -------------------------------------------------------------- misc ---
@@ -597,6 +676,49 @@
   if (navigator.serviceWorker && (window.location.protocol === "https:" || window.location.hostname === "localhost")) {
     navigator.serviceWorker.register("/frame-sw.js").catch(function () {});
   }
+
+  // --------------------------------------------------- core for extras ---
+  var listeners = {};
+  function emit(ev, arg) {
+    (listeners[ev] || []).forEach(function (fn) { try { fn(arg); } catch (e) { if (window.console) console.error(e); } });
+  }
+  window.FrameCore = {
+    on: function (ev, fn) { (listeners[ev] = listeners[ev] || []).push(fn); },
+    state: function () { return state; },
+    settings: settings,
+    feature: feature,
+    name: name,
+    now: now,
+    ist: ist,
+    parseDate: parseDate,
+    dayNo: dayNo,
+    nextBirthday: nextBirthday,
+    prettyMemoryDate: prettyMemoryDate,
+    photos: rawPhotos,
+    preload: preload,
+    toast: toast,
+    confetti: confetti,
+    floatHearts: floatHearts,
+    burst: burst,
+    enqueue: enqueue,
+    setBrightness: setBrightness,
+    isNight: function () { return nightOn; },
+    isOnline: function () { return online; },
+    messageOpen: function () { return messageOpen; },
+    openMessages: function () { if (delivered().length) openMessage(delivered(), 0); },
+    hold: function () {
+      holds++;
+      clearTimeout(slideTimer);
+      if (nightOn) { wakeUntil = Date.now() + WAKE_MS; }
+      updateNight(ist(now()));
+      setBrightness(DAY_BRIGHTNESS);
+    },
+    release: function () {
+      holds = Math.max(0, holds - 1);
+      if (!holds) { tick(); scheduleNext(); }
+    },
+    wake: function () { wakeUntil = Date.now() + WAKE_MS; updateNight(ist(now())); }
+  };
 
   // -------------------------------------------------------------- start ---
   function start() {

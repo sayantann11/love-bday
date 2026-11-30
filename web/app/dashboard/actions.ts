@@ -8,6 +8,8 @@ import { bucket, createUploadTarget } from "@/lib/storage";
 import { addPhoto } from "@/lib/photos";
 import { notifyAdmin, telegramConfigured, tg, webhookSecret } from "@/lib/telegram";
 import { istLocalToDate } from "@/lib/time";
+import { geocodeCity } from "@/lib/weather";
+import { getSettings, type Features } from "@/lib/settings";
 
 const AUDIO_EXT: Record<string, string> = {
   "audio/mpeg": "mp3",
@@ -163,6 +165,13 @@ export async function deleteMessage(form: FormData) {
 
 export type SettingsState = { ok?: boolean; error?: string };
 
+const FEATURE_DEFAULTS: Record<keyof Features, true> = {
+  birthday_mode: true, night_mode: true, thinking_of_you: true, countdown: true,
+  surprise: true, gift: true, letters: true, morning_note: true, on_this_day: true,
+  weather: true, song: true, hugs: true, reactions: true,
+  quiz: true, game: true, scratch: true, timeline: true, question: true,
+};
+
 export async function saveSettings(_prev: SettingsState, form: FormData): Promise<SettingsState> {
   await requireAdmin();
   const int = (k: string) => Number.parseInt(String(form.get(k) ?? ""), 10);
@@ -170,8 +179,30 @@ export async function saveSettings(_prev: SettingsState, form: FormData): Promis
   const countdownDate = text(form, "countdown_date");
   if (!!countdownLabel !== !!countdownDate) return { error: "Countdown needs both a label and a date (or neither)." };
 
+  const current = await getSettings();
+  const featureKeys = Object.keys(FEATURE_DEFAULTS) as (keyof Features)[];
+  const features = Object.fromEntries(featureKeys.map((k) => [k, form.get(`f_${k}`) === "on"])) as Features;
+
+  // Weather: look the city up once when it changes.
+  const city = text(form, "weather_city");
+  let weather = { weather_city: current.weather_city, weather_lat: current.weather_lat, weather_lon: current.weather_lon };
+  if (!city) weather = { weather_city: null, weather_lat: null, weather_lon: null };
+  else if (city !== current.weather_city || current.weather_lat == null) {
+    const hit = await geocodeCity(city).catch(() => null);
+    if (!hit) return { error: `Couldn't find “${city}” for the weather. Try a bigger nearby city.` };
+    weather = { weather_city: city, weather_lat: hit.lat, weather_lon: hit.lon };
+  }
+
+  // Our song: a new upload replaces the old file; "remove" clears it.
+  const songUpload = text(form, "song_path");
+  if (songUpload && !/^audio\/[0-9a-f-]{36}\.[a-z0-9]{2,4}$/.test(songUpload)) return { error: "Bad song upload." };
+  const removeSong = form.get("song_remove") === "1";
+  const songPath = removeSong ? null : (songUpload ?? current.song_path);
+  const songMode = String(form.get("song_mode"));
+
   const update = {
     display_name: text(form, "display_name") ?? "Ishu",
+    sender_name: text(form, "sender_name") ?? "Sayantan",
     birthday_date: text(form, "birthday_date"),
     countdown_label: countdownLabel,
     countdown_date: countdownDate,
@@ -181,18 +212,20 @@ export async function saveSettings(_prev: SettingsState, form: FormData): Promis
     orientation: form.get("orientation") === "landscape" ? "landscape" : "portrait",
     image_max_width: int("image_max_width"),
     image_max_height: int("image_max_height"),
-    features: {
-      birthday_mode: form.get("f_birthday_mode") === "on",
-      night_mode: form.get("f_night_mode") === "on",
-      thinking_of_you: form.get("f_thinking_of_you") === "on",
-      countdown: form.get("f_countdown") === "on",
-    },
+    features,
+    ...weather,
+    song_path: songPath,
+    song_title: text(form, "song_title"),
+    song_mode: songMode === "off" || songMode === "daily" ? songMode : "birthday",
+    song_time: text(form, "song_time") ?? "20:00",
+    quiz_reward: text(form, "quiz_reward"),
     updated_at: new Date().toISOString(),
   };
   if (!update.birthday_date) return { error: "Birthday date is required." };
 
   const { error } = await adminDb().from("settings").update(update).eq("id", 1);
   if (error) return { error: error.message };
+  if (current.song_path && current.song_path !== songPath) await bucket().remove([current.song_path]);
   revalidatePath("/dashboard/settings");
   return { ok: true };
 }
@@ -221,6 +254,15 @@ export async function connectTelegram(_prev: TelegramState): Promise<TelegramSta
         { command: "status", description: "Is the frame online? Was my message opened?" },
         { command: "schedule", description: "2026-12-16 00:00 text: send later (IST)" },
         { command: "countdown", description: "2026-12-24 label, or off" },
+        { command: "hug", description: "Hearts rain on her screen now" },
+        { command: "kiss", description: "Send a kiss to the frame" },
+        { command: "miss", description: "Tell her you miss her" },
+        { command: "note", description: "Add a good-morning note" },
+        { command: "reason", description: "Add a birthday reason" },
+        { command: "letter", description: "Title | text: an Open-when letter" },
+        { command: "quiz", description: "Question | right | wrong | wrong" },
+        { command: "ask", description: "A daily question for her" },
+        { command: "secret", description: "A note hidden in the hearts game" },
         { command: "help", description: "What I can do" },
       ],
     });
