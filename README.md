@@ -14,7 +14,7 @@ android/    Kotlin kiosk app (Phase 4)
 - [x] Phase 1: backend + dashboard ([setup & test checklist](docs/phase1-setup.md), [API](docs/api.md))
 - [x] Phase 2: frame page ([how it works & how to test](docs/phase2-frame.md))
 - [x] Phase 3: Telegram bot ([setup](docs/phase3-telegram.md))
-- [ ] Phase 4: Android kiosk app
+- [x] Phase 4: Android kiosk app ([adb setup guide](docs/android-setup.md))
 - [ ] Phase 5: polish & hardening
 
 ## Dev
