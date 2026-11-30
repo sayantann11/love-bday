@@ -34,12 +34,15 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.Toast
 
 class MainActivity : Activity() {
 
     private lateinit var prefs: Prefs
     private var webView: WebView? = null
+    private var bootView: WebView? = null
+    private lateinit var root: FrameLayout
     private val handler = Handler(Looper.getMainLooper())
     private var showingOffline = false
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
@@ -85,8 +88,12 @@ class MainActivity : Activity() {
             }
         }
 
+        root = FrameLayout(this)
+        root.setBackgroundColor(Color.BLACK)
+        setContentView(root)
         createWebView()
         loadFrame()
+        if (savedInstanceState == null) showBootScreen()
         watchNetwork()
     }
 
@@ -124,6 +131,8 @@ class MainActivity : Activity() {
             } catch (_: Exception) {
             }
         }
+        bootView?.destroy()
+        bootView = null
         webView?.destroy()
         webView = null
         super.onDestroy()
@@ -168,7 +177,7 @@ class MainActivity : Activity() {
     // ----- WebView -----
 
     @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
-    private fun createWebView() {
+    private fun newWebView(): WebView {
         val wv = WebView(this)
         wv.setBackgroundColor(Color.BLACK)
         wv.overScrollMode = View.OVER_SCROLL_NEVER
@@ -197,14 +206,50 @@ class MainActivity : Activity() {
 
         wv.addJavascriptInterface(FrameBridge(this), "FrameNative")
         wv.webChromeClient = WebChromeClient()
-        wv.webViewClient = FrameClient()
+        return wv
+    }
 
-        setContentView(
-            wv, ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
-            )
-        )
+    private fun createWebView() {
+        val wv = newWebView()
+        wv.webViewClient = FrameClient()
+        root.addView(wv, 0, matchParent())
         webView = wv
+    }
+
+    private fun matchParent() = FrameLayout.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+    )
+
+    // ----- Tulika OS boot screen -----
+
+    /** Plays the boot animation on top while the frame loads underneath. */
+    private fun showBootScreen() {
+        val boot = newWebView()
+        boot.webViewClient = object : WebViewClient() {
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                hideBootScreen(); return true
+            }
+        }
+        root.addView(boot, matchParent())
+        boot.loadUrl("file:///android_asset/boot.html")
+        bootView = boot
+        handler.postDelayed({ hideBootScreen() }, BOOT_MAX_MS) // never get stuck on it
+    }
+
+    fun hideBootScreen() {
+        val boot = bootView ?: return
+        bootView = null
+        boot.animate().alpha(0f).setDuration(700).withEndAction {
+            root.removeView(boot)
+            boot.destroy()
+        }.start()
+    }
+
+    /** The built-in Wi-Fi screen. It is a local page, so it works with no internet. */
+    fun showWifiPage() {
+        handler.removeCallbacks(retry)
+        showingOffline = false
+        webView?.loadUrl("file:///android_asset/wifi.html")
     }
 
     private fun frameUrl(): String {
@@ -214,7 +259,7 @@ class MainActivity : Activity() {
         return base.substringBefore('#') + "#token=" + Uri.encode(token)
     }
 
-    private fun loadFrame() {
+    fun loadFrame() {
         handler.removeCallbacks(retry)
         showingOffline = false
         webView?.loadUrl(frameUrl())
@@ -266,6 +311,7 @@ class MainActivity : Activity() {
             when (url.host) {
                 "retry" -> loadFrame()
                 "wifi" -> FrameBridge(this).openWifiSettings()
+                "home" -> loadFrame()
             }
             return true
         }
@@ -412,5 +458,6 @@ class MainActivity : Activity() {
         const val HOLD_MS = 5_000L
         const val PAUSE_MS = 10 * 60_000L
         const val CORNER_DP = 72f
+        const val BOOT_MAX_MS = 12_000L
     }
 }

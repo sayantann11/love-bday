@@ -1,6 +1,6 @@
 # Phase 4: Android kiosk app
 
-`/android` turns the old phone (Redmi Note 10, Android 12 / MIUI) into the frame. After setup it boots straight into `/frame`. Home, Back and Recents do nothing, the notification shade is blocked, and the screen stays on while it's charging.
+`/android` turns the old phone (Redmi Note 10, Android 12 / MIUI) into the frame. The app is called **Tulika OS**: it starts with a boot screen, then opens the frame. After setup it boots straight into `/frame`. Home, Back and Recents do nothing, the notification shade is blocked, and the screen stays on while it's charging.
 
 The app holds only the frame URL plus the device token and exit PIN you give it over adb. No secrets are built into the APK.
 
@@ -40,7 +40,7 @@ adb install -r app-debug.apk
 
 Before the phone locks, do these on the phone. Settings can't be reached once kiosk mode is on, except through the secret exit.
 
-1. Settings → Apps → Manage apps → **Our Little Window**:
+1. Settings → Apps → Manage apps → **Tulika OS**:
    - **Autostart**: on
    - **Battery saver**: No restrictions
 2. Settings → Display → **Sleep**: the longest option. The app also keeps the screen on, and device owner sets "stay awake while charging".
@@ -80,6 +80,18 @@ The frame opens, a toast says "Frame settings saved", and the phone locks into k
 `adb reboot`. The phone should come back straight into the frame, and Home, Back and Recents should do nothing.
 
 You can turn off USB debugging afterwards. The kiosk keeps working, but you'll need USB debugging again for future `adb` commands.
+
+## Tulika OS boot screen and Wi-Fi
+
+- Every time the app starts (after a reboot, an update, or a crash), it shows a short boot log, then the Tulika OS logo, then fades into the frame. The log includes the real Wi-Fi network and the days until her birthday. It's skipped automatically after 12 s at most.
+- **Wi-Fi without Android settings:** the frame's "Offline · tap to connect Wi-Fi" banner and the app's "Waiting for Wi-Fi" page open the built-in **Wi-Fi** screen. Pick a network, type the password, tap **Join**. It goes back to the photos once connected. *Other network…* handles hidden networks, and *Android Wi-Fi settings* opens the normal panel as a fallback.
+- Joining directly needs device owner (step 4). Seeing the list of networks needs location permission. The app grants it to itself as device owner; if the list stays empty, run this once:
+
+  ```sh
+  adb shell pm grant com.lovebday.frame android.permission.ACCESS_FINE_LOCATION
+  ```
+
+  Also leave **Location** switched on in quick settings before you lock the phone.
 
 ## Secret exit (for you)
 
@@ -121,7 +133,9 @@ If you don't want a Mi account even for a moment:
 | `...already several users on the device` | Second space or Dual apps is on. Turn it off and remove the extra user with `adb shell pm remove-user <id>` from `pm list users`. |
 | `Trying to set the device owner, but device owner is already set` | Already done. Skip to step 5. |
 | The frame asks for pairing | Run the `am start ... --es token` command from step 5 again. |
-| The offline page shows "Waiting for Wi-Fi" | Tap **Connect Wi-Fi**, pick the network, then press Back to return. It retries every 15 s and as soon as Wi-Fi is back. |
+| The offline page shows "Waiting for Wi-Fi" | Tap **Connect Wi-Fi**, pick the network and enter the password. It also retries every 15 s and as soon as Wi-Fi is back. |
+| Wi-Fi screen shows no networks | Location is off or not granted: run the `pm grant` command above and turn Location on. *Other network…* works without the list. |
+| "Couldn't add this network (not_device_owner)" | Device owner isn't set, so the app opens Android's Wi-Fi panel instead. |
 | Home or Recents still work | Device owner isn't set. Check with `adb shell dpm list-owners`. |
 | Screen turns off | Keep it charging, and check Battery saver is *No restrictions* for the app. |
 | Debug the page | Debug builds allow `chrome://inspect` from a computer with the phone plugged in. |
