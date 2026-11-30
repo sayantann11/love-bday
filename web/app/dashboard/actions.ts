@@ -5,8 +5,8 @@ import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
 import { adminDb } from "@/lib/supabase/admin";
 import { bucket, createUploadTarget } from "@/lib/storage";
-import { processImage } from "@/lib/media";
-import { getSettings } from "@/lib/settings";
+import { addPhoto } from "@/lib/photos";
+import { notifyAdmin, telegramConfigured, tg, webhookSecret } from "@/lib/telegram";
 import { istLocalToDate } from "@/lib/time";
 
 const AUDIO_EXT: Record<string, string> = {
@@ -50,49 +50,8 @@ export async function finishPhotoUpload(incomingPath: string): Promise<{ ok: tru
   try {
     const { data: blob, error } = await files.download(incomingPath);
     if (error || !blob) return { ok: false, error: `Upload not found: ${error?.message}` };
-
-    const settings = await getSettings();
-    let img;
-    try {
-      img = await processImage(Buffer.from(await blob.arrayBuffer()), {
-        maxWidth: settings.image_max_width,
-        maxHeight: settings.image_max_height,
-      });
-    } catch {
-      return { ok: false, error: "Couldn't read that image (HEIC isn't supported — export as JPEG)." };
-    }
-
-    const db = adminDb();
-    const { data: dup } = await db.from("photos").select("id").eq("sha256", img.sha256).maybeSingle();
-    if (dup) return { ok: false, error: "That photo is already on the frame." };
-
-    const id = randomUUID();
-    const storagePath = `photos/${id}.jpg`;
-    const thumbPath = `thumbs/${id}.jpg`;
-    const opts = { contentType: "image/jpeg", upsert: false };
-    const [a, b] = await Promise.all([files.upload(storagePath, img.full, opts), files.upload(thumbPath, img.thumb, opts)]);
-    if (a.error || b.error) return { ok: false, error: `Storage error: ${(a.error ?? b.error)!.message}` };
-
-    const { data: last } = await db
-      .from("photos")
-      .select("sort_order")
-      .order("sort_order", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-
-    const { error: insertError } = await db.from("photos").insert({
-      id,
-      storage_path: storagePath,
-      thumb_path: thumbPath,
-      width: img.width,
-      height: img.height,
-      sha256: img.sha256,
-      sort_order: (last?.sort_order ?? 0) + 10,
-    });
-    if (insertError) {
-      await files.remove([storagePath, thumbPath]);
-      return { ok: false, error: insertError.message };
-    }
+    const res = await addPhoto(Buffer.from(await blob.arrayBuffer()));
+    if (!res.ok) return res;
     revalidatePath("/dashboard/photos");
     return { ok: true };
   } finally {
@@ -236,4 +195,42 @@ export async function saveSettings(_prev: SettingsState, form: FormData): Promis
   if (error) return { error: error.message };
   revalidatePath("/dashboard/settings");
   return { ok: true };
+}
+
+// --------------------------------------------------------------- telegram ---
+
+export type TelegramState = { ok?: string; error?: string };
+
+/** Points the bot's webhook at this site (re-run after changing domain or secret). */
+export async function connectTelegram(_prev: TelegramState): Promise<TelegramState> {
+  await requireAdmin();
+  const site = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "");
+  const secret = webhookSecret();
+  if (!telegramConfigured()) return { error: "TELEGRAM_BOT_TOKEN isn't set in Vercel yet." };
+  if (!secret) return { error: "TELEGRAM_WEBHOOK_SECRET isn't set in Vercel yet." };
+  if (!site?.startsWith("https://")) return { error: "NEXT_PUBLIC_SITE_URL must be the https:// site address." };
+  try {
+    await tg("setWebhook", {
+      url: `${site}/api/telegram/webhook`,
+      secret_token: secret,
+      allowed_updates: ["message"],
+      drop_pending_updates: true,
+    });
+    await tg("setMyCommands", {
+      commands: [
+        { command: "status", description: "Is the frame online? Was my message opened?" },
+        { command: "schedule", description: "2026-12-16 00:00 text: send later (IST)" },
+        { command: "countdown", description: "2026-12-24 label, or off" },
+        { command: "help", description: "What I can do" },
+      ],
+    });
+    const sent = (await notifyAdmin("❤ Connected! Send me a photo, text or voice note.")).sent;
+    return {
+      ok: sent
+        ? "Connected. Check Telegram for a hello."
+        : "Webhook set. Now message the bot: it will reply with your chat ID for TELEGRAM_ADMIN_CHAT_ID.",
+    };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : String(e) };
+  }
 }
