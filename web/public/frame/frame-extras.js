@@ -891,14 +891,20 @@
     ctx.textAlign = "center";
     ctx.fillText("❤ scratch me ❤", canvas.width / 2, canvas.height / 2);
     ctx.globalCompositeOperation = "destination-out";
-    var down = false, revealed = false, strokes = 0;
+    var down = false, revealed = false, strokes = 0, lastPt = null;
     function scratch(ev) {
       if (!down || revealed) return;
       var t = ev.touches ? ev.touches[0] : ev;
       var r = canvas.getBoundingClientRect();
+      var x = (t.clientX - r.left) * dpr, y = (t.clientY - r.top) * dpr;
       ctx.beginPath();
-      ctx.arc((t.clientX - r.left) * dpr, (t.clientY - r.top) * dpr, 26 * dpr, 0, 6.283);
+      ctx.arc(x, y, 26 * dpr, 0, 6.283);
       ctx.fill();
+      if (lastPt) {
+        ctx.lineWidth = 52 * dpr; ctx.lineCap = "round";
+        ctx.beginPath(); ctx.moveTo(lastPt[0], lastPt[1]); ctx.lineTo(x, y); ctx.stroke();
+      }
+      lastPt = [x, y];
       if (++strokes % 12 === 0) check();
       if (ev.preventDefault) ev.preventDefault();
     }
@@ -916,14 +922,14 @@
       vibrate([40, 30, 80]);
     }
     if (window.PointerEvent) {
-      on(canvas, "pointerdown", function (e) { down = true; scratch(e); });
+      on(canvas, "pointerdown", function (e) { down = true; lastPt = null; scratch(e); });
       on(canvas, "pointermove", scratch);
-      on(canvas, "pointerup", function () { down = false; });
-      on(canvas, "pointerleave", function () { down = false; });
+      on(canvas, "pointerup", function () { down = false; lastPt = null; if (!revealed) check(); });
+      on(canvas, "pointerleave", function () { down = false; lastPt = null; });
     } else {
-      on(canvas, "touchstart", function (e) { down = true; scratch(e); });
+      on(canvas, "touchstart", function (e) { down = true; lastPt = null; scratch(e); });
       on(canvas, "touchmove", scratch);
-      on(canvas, "touchend", function () { down = false; });
+      on(canvas, "touchend", function () { down = false; lastPt = null; if (!revealed) check(); });
     }
   }
 

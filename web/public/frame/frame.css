@@ -144,13 +144,13 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 #caption .otd { display: block; font-style: normal; font-size: 14px; color: #ffe08a; margin-bottom: 4px; letter-spacing: 0.02em; }
 #night .night-moon { font-size: 18px; opacity: 0.7; margin-bottom: 14px; letter-spacing: 0.04em; }
 
-#apps-btn { left: 24px; right: auto; font-size: 28px; }
+#apps-btn { right: 30px; width: 56px; height: 56px; bottom: 192px; font-size: 24px; }
 #apps-btn .dot, .tile-icon .dot {
   position: absolute; top: 6px; right: 6px; width: 12px; height: 12px; border-radius: 50%;
   background: #ff4d73; border: 2px solid #fff;
 }
-#gift-btn { left: 104px; right: auto; font-size: 32px; -webkit-animation: beat 1.6s ease-in-out infinite; animation: beat 1.6s ease-in-out infinite; background: rgba(255,209,102,0.25); }
-#song-btn { left: 50%; margin-left: -28px; width: 56px; height: 56px; font-size: 26px; bottom: 36px; }
+#gift-btn { right: 30px; width: 56px; height: 56px; bottom: 344px; font-size: 26px; -webkit-animation: beat 1.6s ease-in-out infinite; animation: beat 1.6s ease-in-out infinite; background: rgba(255,209,102,0.25); }
+#song-btn { right: 30px; width: 56px; height: 56px; font-size: 24px; bottom: 268px; }
 
 #layer { position: absolute; top: 0; left: 0; right: 0; bottom: 0; pointer-events: none; }
 #layer > * { pointer-events: auto; }
