@@ -1,5 +1,7 @@
 import { authenticateDevice, unauthorized } from "@/lib/device-auth";
 import { adminDb } from "@/lib/supabase/admin";
+import { getSettings } from "@/lib/settings";
+import { notifyAdmin } from "@/lib/telegram";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,10 +25,15 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
     .eq("id", id)
     .is("opened_at", null)
     .lte("send_at", now)
-    .select("id, opened_at")
+    .select("id, opened_at, body")
     .maybeSingle();
   if (error) throw error;
-  if (data) return Response.json({ ok: true, opened_at: data.opened_at });
+  if (data) {
+    const name = (await getSettings().catch(() => null))?.display_name ?? "She";
+    const preview = data.body ? `“${data.body.length > 50 ? `${data.body.slice(0, 50)}…` : data.body}”` : "your voice note";
+    await notifyAdmin(`💌 ${name} just opened ${preview}`);
+    return Response.json({ ok: true, opened_at: data.opened_at });
+  }
 
   const { data: existing } = await db.from("messages").select("opened_at, send_at").eq("id", id).maybeSingle();
   if (!existing || existing.send_at > now) return Response.json({ error: "not found" }, { status: 404 });

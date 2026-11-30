@@ -30,7 +30,7 @@ export async function POST(request: Request) {
   if (error) throw error;
 
   const name = (await getSettings().catch(() => null))?.display_name ?? "She";
-  const text = kind === "thinking_of_you" ? `${name} is thinking of you ❤` : `${name} reacted to your message ❤`;
+  const text = kind === "thinking_of_you" ? `💗 ${name} is thinking of you` : `💗 ${name} reacted to your message`;
   const { sent } = await notifyAdmin(text);
 
   return Response.json({ ok: true, id: data.id, created_at: data.created_at, telegram_sent: sent });

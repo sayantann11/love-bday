@@ -34,3 +34,11 @@ export function ordinal(n: number): string {
   const v = n % 100;
   return n + (s[(v - 20) % 10] || s[v] || s[0]);
 }
+
+/** Whole days from today (IST) until a YYYY-MM-DD date; negative if past. */
+export function daysUntil(date: string, now = new Date()): number {
+  const [y, m, d] = date.split("-").map(Number);
+  const todayIst = new Intl.DateTimeFormat("en-CA", { timeZone: TIMEZONE }).format(now);
+  const [ty, tm, td] = todayIst.split("-").map(Number);
+  return Math.round((Date.UTC(y, m - 1, d) - Date.UTC(ty, tm - 1, td)) / 86_400_000);
+}
