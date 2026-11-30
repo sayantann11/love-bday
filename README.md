@@ -1,1 +1,27 @@
-# love-bday
+# Our Little Window
+
+A birthday gift for Ishu: an old Android phone turned into a dedicated photo frame. It shows our photos, counts down to her birthday (16 December), and lights up a beating heart when a new message arrives.
+
+```
+web/        Next.js (App Router, TypeScript, Tailwind): dashboard, frame API, later the /frame page
+supabase/   SQL migrations (tables, RLS, private storage bucket)
+docs/       Setup checklists and API notes
+android/    Kotlin kiosk app (Phase 4)
+```
+
+## Status
+
+- [x] Phase 1: backend + dashboard ([setup & test checklist](docs/phase1-setup.md), [API](docs/api.md))
+- [ ] Phase 2: frame page
+- [ ] Phase 3: Telegram bot
+- [ ] Phase 4: Android kiosk app
+- [ ] Phase 5: polish & hardening
+
+## Dev
+
+```bash
+cp .env.example web/.env.local   # fill in Supabase keys and ADMIN_EMAIL
+cd web && npm install && npm run dev
+npm run test:media               # checks the photo pipeline (rotation, resize, EXIF/GPS stripping)
+npm run device-token             # new frame token + SQL to register its hash
+```
