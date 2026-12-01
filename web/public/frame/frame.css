@@ -358,3 +358,53 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .msg-reactions { display: flex; justify-content: center; margin-bottom: 16px; }
 .msg-reactions button { font-size: 30px; width: 52px; height: 52px; border-radius: 50%; margin: 0 4px; transition: -webkit-transform 0.2s; transition: transform 0.2s; }
 .msg-reactions button.on { background: rgba(255,77,115,0.18); -webkit-transform: scale(1.18); transform: scale(1.18); }
+
+/* Video slides: the poster (the photo layer) shows until the clip starts. */
+.slide-video { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: contain; background: transparent; }
+.slide.cover .slide-video { object-fit: cover; }
+
+/* ---------- wishes wall ---------- */
+.xscreen.wishes { background: #160b10; }
+.wish-stage { position: absolute; top: 0; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; }
+.wish-count { position: absolute; top: 28px; left: 24px; font-size: 14px; opacity: 0.6; letter-spacing: 0.08em; z-index: 3; }
+.wish-intro { text-align: center; padding: 30px; }
+.wi-num { font-size: 120px; line-height: 1; color: #ff4d73; text-shadow: 0 0 40px rgba(255,77,115,0.7); }
+.wi-text { font-size: 30px; margin-top: 10px; line-height: 1.25; }
+.wi-sub { margin-top: 14px; font-size: 18px; color: #f7c6d2; }
+.wish-card { position: absolute; top: 0; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; opacity: 0; -webkit-transition: opacity 0.8s; transition: opacity 0.8s; overflow: hidden; }
+.wish-card.in { opacity: 1; }
+.wish-bg { position: absolute; top: -6%; left: -6%; right: -6%; bottom: -6%; background-size: cover; background-position: center; -webkit-filter: blur(22px) brightness(0.45); filter: blur(22px) brightness(0.45); }
+.wish-img { position: relative; max-width: 88%; max-height: 52%; border-radius: 14px; box-shadow: 0 10px 40px rgba(0,0,0,0.5); margin-bottom: 22px; }
+.wish-words { position: relative; max-width: 88%; text-align: center; }
+.wish-body { font-size: 28px; line-height: 1.35; text-shadow: 0 2px 10px rgba(0,0,0,0.5); white-space: pre-wrap; }
+.wish-words.over .wish-body { font-size: 22px; }
+.wish-body.long { font-size: 19px; }
+.wish-note { margin-top: 12px; font-size: 15px; color: #ffe08a; }
+.wish-from { margin-top: 16px; font-size: 22px; color: #ff9fb3; }
+
+/* ---------- birthday week doors ---------- */
+.advent-sub { font-size: 17px; color: #f7c6d2; margin: 4px 0 18px; }
+.doors { display: flex; flex-wrap: wrap; justify-content: center; }
+.door { position: relative; width: 29%; margin: 2%; height: 132px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.18); background: linear-gradient(160deg, #7a2e45, #3b1522); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; -webkit-transform-origin: left center; transform-origin: left center; -webkit-transition: -webkit-transform 0.9s ease-in; transition: transform 0.9s ease-in; }
+.door .door-num { font-size: 40px; line-height: 1; }
+.door .door-date { font-size: 13px; opacity: 0.75; margin-top: 6px; }
+.door .door-state { font-size: 13px; margin-top: 8px; }
+.door.locked { opacity: 0.5; background: rgba(255,255,255,0.06); }
+.door.ready { background: linear-gradient(160deg, #ff4d73, #b8325a); box-shadow: 0 0 24px rgba(255,77,115,0.6); -webkit-animation: beat 1.6s ease-in-out infinite; animation: beat 1.6s ease-in-out infinite; }
+.door.ready .door-state { font-weight: 600; letter-spacing: 0.04em; }
+.door.opened { background: linear-gradient(160deg, #ffe3ea, #f7c6d2); color: #7a2e45; }
+.door.swing { -webkit-animation: none; animation: none; -webkit-transform: perspective(600px) rotateY(-100deg); transform: perspective(600px) rotateY(-100deg); }
+
+/* ---------- bedtime ---------- */
+.bedtime-btn { margin-top: 34px; padding: 12px 22px; border-radius: 26px; border: 1px solid rgba(255,255,255,0.25); background: rgba(255,255,255,0.06); color: rgba(255,255,255,0.75); font-size: 16px; }
+
+/* ---------- selfie ---------- */
+.selfie-box { position: relative; width: 100%; max-width: 420px; margin: 0 auto; height: 56vh; border-radius: 20px; overflow: hidden; background: #000; }
+.selfie-video, .selfie-shot { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; }
+.selfie-video { -webkit-transform: scaleX(-1); transform: scaleX(-1); }
+.selfie-count { position: absolute; top: 0; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; font-size: 120px; color: #fff; text-shadow: 0 0 30px rgba(0,0,0,0.6); pointer-events: none; }
+.selfie-box.flash::after { content: ""; position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: #fff; -webkit-animation: flash 0.4s ease-out forwards; animation: flash 0.4s ease-out forwards; }
+@-webkit-keyframes flash { from { opacity: 1; } to { opacity: 0; } }
+@keyframes flash { from { opacity: 1; } to { opacity: 0; } }
+.selfie-row .pill { margin: 16px 6px 0; }
+.selfie-note { margin-top: 14px; font-size: 15px; color: #f7c6d2; min-height: 20px; }

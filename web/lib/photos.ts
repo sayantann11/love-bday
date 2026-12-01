@@ -8,7 +8,11 @@ import { getSettings } from "@/lib/settings";
 export type AddPhotoResult = { ok: true; id: string } | { ok: false; error: string };
 
 /** Shared by the dashboard and Telegram: sharp pipeline → storage → photos row. */
-export async function addPhoto(original: Buffer, caption: string | null = null): Promise<AddPhotoResult> {
+export async function addPhoto(
+  original: Buffer,
+  caption: string | null = null,
+  video?: { videoPath: string; duration: number },
+): Promise<AddPhotoResult> {
   const settings = await getSettings();
   let img;
   try {
@@ -19,7 +23,7 @@ export async function addPhoto(original: Buffer, caption: string | null = null):
 
   const db = adminDb();
   const { data: dup } = await db.from("photos").select("id").eq("sha256", img.sha256).maybeSingle();
-  if (dup) return { ok: false, error: "That photo is already on the frame." };
+  if (dup && !video) return { ok: false, error: "That photo is already on the frame." };
 
   const id = randomUUID();
   const storagePath = `photos/${id}.jpg`;
@@ -42,7 +46,9 @@ export async function addPhoto(original: Buffer, caption: string | null = null):
     thumb_path: thumbPath,
     width: img.width,
     height: img.height,
-    sha256: img.sha256,
+    // A video's poster can match another frame of the same clip; keep the hash unique per row.
+    sha256: video ? `${img.sha256}:${id}` : img.sha256,
+    ...(video ? { media_type: "video", video_path: video.videoPath, duration_s: video.duration } : {}),
     caption: caption?.slice(0, 300) || null,
     sort_order: (last?.sort_order ?? 0) + 10,
   });

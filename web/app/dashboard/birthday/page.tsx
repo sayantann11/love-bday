@@ -1,22 +1,33 @@
 import { adminDb } from "@/lib/supabase/admin";
 import { getSettings } from "@/lib/settings";
 import { signPaths } from "@/lib/storage";
-import { NOTE_COLUMNS, type Note } from "@/lib/notes";
+import { NOTE_COLUMNS, todayIst, type Note } from "@/lib/notes";
 import { formatIst, nextBirthday } from "@/lib/time";
-import { resetNote } from "../surprise-actions";
-import { GiftForm, ReasonsForm, SurpriseVoiceForm } from "../SurpriseForms";
+import { deleteNote, resetNote } from "../surprise-actions";
+import { GiftForm, NoteForm, ReasonsForm, SurpriseVoiceForm } from "../SurpriseForms";
+
+const DAY = 86_400_000;
+function addDays(iso: string, n: number) {
+  return new Date(Date.parse(iso + "T00:00:00Z") + n * DAY).toISOString().slice(0, 10);
+}
+function pretty(iso: string) {
+  return new Date(iso + "T00:00:00Z").toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+}
 
 export default async function BirthdayPage() {
   const [settings, notesRes] = await Promise.all([
     getSettings(),
-    adminDb().from("notes").select(NOTE_COLUMNS).in("kind", ["reason", "gift"]).order("sort_order").order("created_at"),
+    adminDb().from("notes").select(NOTE_COLUMNS).in("kind", ["reason", "gift", "advent"]).order("sort_order").order("created_at"),
   ]);
   if (notesRes.error) throw new Error(notesRes.error.message);
   const notes = notesRes.data as Note[];
   const reasons = notes.filter((n) => n.kind === "reason").map((n) => n.body);
   const gift = notes.filter((n) => n.kind === "gift").at(-1) ?? null;
-  const urls = await signPaths([settings.surprise_audio_path, gift?.image_path]);
+  const advent = notes.filter((n) => n.kind === "advent");
+  const urls = await signPaths([settings.surprise_audio_path, gift?.image_path, ...advent.flatMap((n) => [n.image_path, n.audio_path])]);
   const b = nextBirthday(settings.birthday_date);
+  const birthday = addDays(todayIst(), b.days);
+  const week = [7, 6, 5, 4, 3, 2, 1].map((n) => addDays(birthday, -n));
 
   return (
     <div className="space-y-6">
@@ -49,6 +60,52 @@ export default async function BirthdayPage() {
           <button className="btn">Wrap it again</button>
         </form>
       )}
+
+      <section className="space-y-3">
+        <div>
+          <h2 className="font-serif text-xl">Birthday-week calendar</h2>
+          <p className="mt-1 text-sm text-stone-600">
+            One door a day for the seven days before her birthday. Each door unlocks at midnight (IST) and stays locked
+            until then. Preview with <code>?demo=advent</code>.
+          </p>
+        </div>
+        {week.map((date, i) => {
+          const door = advent.find((n) => n.shown_on === date);
+          return (
+            <div key={date} className="card space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="label">Day {i + 1} · {pretty(date)}</span>
+                {door?.opened_at && <span className="text-xs text-green-700">Opened {formatIst(door.opened_at)}</span>}
+              </div>
+              {door ? (
+                <div className="space-y-2 text-sm">
+                  {door.title && <p className="font-medium">{door.title}</p>}
+                  {door.body && <p className="whitespace-pre-wrap font-serif">{door.body}</p>}
+                  {door.image_path && urls.get(door.image_path) && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={urls.get(door.image_path)} alt="" className="h-24 rounded object-cover" />
+                  )}
+                  {door.audio_path && urls.get(door.audio_path) && <audio src={urls.get(door.audio_path)} controls className="h-10" />}
+                  <div className="flex gap-2">
+                    <form action={deleteNote}>
+                      <input type="hidden" name="id" value={door.id} />
+                      <button className="btn-danger">Clear door</button>
+                    </form>
+                    {door.opened_at && (
+                      <form action={resetNote}>
+                        <input type="hidden" name="id" value={door.id} />
+                        <button className="btn">Close it again</button>
+                      </form>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <NoteForm kind="advent" date={date} />
+              )}
+            </div>
+          );
+        })}
+      </section>
     </div>
   );
 }

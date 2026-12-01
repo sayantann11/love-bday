@@ -2,8 +2,8 @@ import "server-only";
 import { adminDb } from "@/lib/supabase/admin";
 import { TIMEZONE } from "@/lib/time";
 
-export type NoteKind = "reason" | "letter" | "morning" | "gift" | "quiz" | "scratch" | "secret" | "question";
-export const NOTE_KINDS: NoteKind[] = ["reason", "letter", "morning", "gift", "quiz", "scratch", "secret", "question"];
+export type NoteKind = "reason" | "letter" | "morning" | "gift" | "quiz" | "scratch" | "secret" | "question" | "advent" | "bedtime";
+export const NOTE_KINDS: NoteKind[] = ["reason", "letter", "morning", "gift", "quiz", "scratch", "secret", "question", "advent", "bedtime"];
 
 export type Note = {
   id: string;

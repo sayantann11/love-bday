@@ -3,7 +3,7 @@ import { adminDb } from "@/lib/supabase/admin";
 import { getSettings } from "@/lib/settings";
 import { signPaths } from "@/lib/storage";
 import { nextBirthday } from "@/lib/time";
-import { dailyNote, NOTE_COLUMNS, type Note } from "@/lib/notes";
+import { dailyNote, NOTE_COLUMNS, todayIst, type Note } from "@/lib/notes";
 import { currentWeather } from "@/lib/weather";
 
 export const runtime = "nodejs";
@@ -11,6 +11,7 @@ export const dynamic = "force-dynamic";
 
 const MESSAGE_LIMIT = 20;
 const EVENT_WINDOW_MS = 15 * 60_000;
+const WISH_LIMIT = 150;
 
 export async function GET(request: Request) {
   const device = await authenticateDevice(request);
@@ -19,11 +20,11 @@ export async function GET(request: Request) {
   const db = adminDb();
   const now = new Date();
 
-  const [settings, photosRes, messagesRes, notesRes, eventsRes] = await Promise.all([
+  const [settings, photosRes, messagesRes, notesRes, eventsRes, wishesRes] = await Promise.all([
     getSettings(),
     db
       .from("photos")
-      .select("id, storage_path, width, height, caption, memory_date, sha256")
+      .select("id, storage_path, width, height, caption, memory_date, sha256, media_type, video_path, duration_s")
       .eq("active", true)
       .order("sort_order", { ascending: true })
       .order("created_at", { ascending: true }),
@@ -43,17 +44,31 @@ export async function GET(request: Request) {
       .select("id, kind, note, created_at")
       .gte("created_at", new Date(now.getTime() - EVENT_WINDOW_MS).toISOString())
       .order("created_at", { ascending: true }),
+    db
+      .from("wishes")
+      .select("id, name, body, image_path, audio_path, created_at")
+      .eq("hidden", false)
+      .order("created_at", { ascending: true })
+      .limit(WISH_LIMIT),
   ]);
   if (photosRes.error) throw photosRes.error;
   if (messagesRes.error) throw messagesRes.error;
   if (notesRes.error) throw notesRes.error;
   if (eventsRes.error) throw eventsRes.error;
+  // Tolerate a missing wishes table during a deploy that runs ahead of the migration.
+  const wishes = wishesRes.error ? [] : wishesRes.data;
 
   const photos = photosRes.data;
   const messages = messagesRes.data;
   const notes = notesRes.data as Note[];
   const of = (kind: Note["kind"]) => notes.filter((n) => n.kind === kind);
   const gift = of("gift").at(-1) ?? null;
+  const today = todayIst(now);
+  // Birthday-week doors: locked ones carry only their date, so nothing is spoiled early.
+  const advent = of("advent")
+    .filter((n) => !!n.shown_on)
+    .sort((a, b) => (a.shown_on! < b.shown_on! ? -1 : a.shown_on! > b.shown_on! ? 1 : 0));
+  const unlocked = (n: Note) => n.shown_on! <= today;
   const [morning, question, weather] = await Promise.all([
     dailyNote(notes, "morning", now),
     dailyNote(notes, "question", now),
@@ -68,9 +83,10 @@ export async function GET(request: Request) {
   }
 
   const urls = await signPaths([
-    ...photos.map((p) => p.storage_path),
+    ...photos.flatMap((p) => [p.storage_path, p.media_type === "video" ? p.video_path : null]),
     ...messages.flatMap((m) => [m.audio_path, m.image_path]),
-    ...notes.flatMap((n) => [n.image_path, n.audio_path]),
+    ...notes.filter((n) => n.kind !== "advent" || unlocked(n)).flatMap((n) => [n.image_path, n.audio_path]),
+    ...wishes.flatMap((w) => [w.image_path, w.audio_path]),
     settings.surprise_audio_path,
     settings.song_path,
   ]);
@@ -110,6 +126,8 @@ export async function GET(request: Request) {
         height: p.height,
         caption: p.caption,
         memory_date: p.memory_date,
+        video_url: p.media_type === "video" && p.video_path ? (urls.get(p.video_path) ?? null) : null,
+        duration: p.duration_s,
       })),
       messages: messages.map((m) => ({
         id: m.id,
@@ -132,6 +150,19 @@ export async function GET(request: Request) {
         secrets: of("secret").map((n) => ({ id: n.id, body: n.body, opened_at: n.opened_at })),
         surprise_audio_url: url(settings.surprise_audio_path),
         song_url: url(settings.song_path),
+        advent: advent.map((n) =>
+          unlocked(n) ? { ...card(n), date: n.shown_on, unlocked: true } : { id: n.id, date: n.shown_on, unlocked: false, opened_at: null },
+        ),
+        bedtime: of("bedtime")
+          .filter((n) => !!n.audio_path)
+          .map((n) => ({ id: n.id, title: n.title, audio_url: url(n.audio_path) })),
+        wishes: wishes.map((w) => ({
+          id: w.id,
+          name: w.name,
+          body: w.body,
+          image_url: url(w.image_path),
+          audio_url: url(w.audio_path),
+        })),
       },
       events: eventsRes.data,
       weather,

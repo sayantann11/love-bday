@@ -29,6 +29,7 @@ const HELP = [
   "• Send a photo → it joins the frame",
   "• Send text → a heart message, right now",
   "• Send a voice note → a heart message with your voice",
+  "• Voice note with the caption /bedtime → a goodnight note for the night screen",
   "",
   "/status: is the frame online, was your last message opened",
   "/schedule 2026-12-16 00:00 Your text: send later (IST)",
@@ -128,6 +129,13 @@ async function saveAudio(file: TgFile, forcedExt: string | null, caption?: strin
   const path = `audio/${randomUUID()}.${ext}`;
   const { error } = await bucket().upload(path, data, { contentType: forcedExt === "ogg" ? "audio/ogg" : mime });
   if (error) throw new Error(`Storage error: ${error.message}`);
+  const bedtime = /^\/bedtime\b/i.exec(caption?.trim() ?? "");
+  if (bedtime) {
+    const title = caption!.trim().slice(bedtime[0].length).trim().slice(0, 120) || null;
+    const { error: e2 } = await adminDb().from("notes").insert({ kind: "bedtime", title, body: "", audio_path: path, sort_order: await nextOrder("bedtime") });
+    if (e2) throw new Error(e2.message);
+    return "🌙 Saved as a bedtime voice note. She can play it from the night screen.";
+  }
   await insertMessage({ body: caption?.trim().slice(0, 4000) ?? "", audioPath: path, source: "telegram" });
   return "🎙️ Voice note sent. The heart will be beating on the frame within ~10 seconds.";
 }

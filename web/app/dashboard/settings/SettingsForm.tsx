@@ -24,6 +24,11 @@ const FEATURES: { key: keyof Settings["features"]; label: string }[] = [
   { key: "scratch", label: "Scratch cards" },
   { key: "timeline", label: "Our timeline" },
   { key: "question", label: "Daily question" },
+  { key: "wishes", label: "Wishes wall from friends and family (on her birthday)" },
+  { key: "advent", label: "Birthday-week calendar (one door a day)" },
+  { key: "selfie", label: "She can send you a selfie" },
+  { key: "bedtime", label: "Bedtime voice notes on the night screen" },
+  { key: "videos", label: "Videos in the slideshow" },
 ];
 
 export default function SettingsForm({ settings: s }: { settings: Settings }) {
