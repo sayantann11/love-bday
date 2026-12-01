@@ -46,6 +46,29 @@ export async function downloadFile(fileId: string): Promise<{ data: Buffer; path
   return { data: Buffer.from(await res.arrayBuffer()), path: file.file_path };
 }
 
+/** Sends you a photo (multipart upload, so it needs no public URL). Never throws. */
+export async function notifyAdminPhoto(photo: Buffer, caption: string): Promise<{ sent: boolean }> {
+  const chat = adminChatId();
+  const token = botToken();
+  if (!token || !chat) {
+    console.info(`[telegram not configured] photo: ${caption}`);
+    return { sent: false };
+  }
+  try {
+    const form = new FormData();
+    form.append("chat_id", chat);
+    form.append("caption", caption);
+    form.append("photo", new Blob([new Uint8Array(photo)], { type: "image/jpeg" }), "photo.jpg");
+    const res = await fetch(`${API}/bot${token}/sendPhoto`, { method: "POST", body: form, signal: AbortSignal.timeout(30_000) });
+    const data = (await res.json().catch(() => ({}))) as { ok?: boolean; description?: string };
+    if (!data.ok) throw new Error(data.description ?? String(res.status));
+    return { sent: true };
+  } catch (e) {
+    console.error("notifyAdminPhoto failed", e);
+    return { sent: false };
+  }
+}
+
 /** Messages you. Never throws: the frame must not fail because Telegram is down or not set up. */
 export async function notifyAdmin(text: string): Promise<{ sent: boolean }> {
   const chat = adminChatId();

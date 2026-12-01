@@ -1,4 +1,5 @@
 import { authenticateDevice, unauthorized } from "@/lib/device-auth";
+import { todayIst } from "@/lib/notes";
 import { adminDb } from "@/lib/supabase/admin";
 import { getSettings } from "@/lib/settings";
 import { notifyAdmin } from "@/lib/telegram";
@@ -19,8 +20,10 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
     .from("notes")
     .update({ opened_at: new Date().toISOString() })
     .eq("id", id)
-    .in("kind", ["letter", "gift", "scratch", "secret"])
+    .in("kind", ["letter", "gift", "scratch", "secret", "advent"])
     .is("opened_at", null)
+    // Birthday-week doors only open on (or after) their day.
+    .or(`shown_on.is.null,shown_on.lte.${todayIst()}`)
     .select("kind, title, body")
     .maybeSingle();
   if (error) throw error;
@@ -32,9 +35,11 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
       ? `🎁 ${name} just unwrapped your gift!`
       : data.kind === "letter"
         ? `💌 ${name} opened your letter “${data.title ?? "Open when…"}”`
-        : data.kind === "scratch"
+        : data.kind === "advent"
+          ? `🚪 ${name} opened today's birthday-week door${data.title ? ` “${data.title}”` : ""}`
+          : data.kind === "scratch"
           ? `🪙 ${name} scratched a card${data.title ? ` “${data.title}”` : ""}`
-          : `🔓 ${name} unlocked a secret note in the hearts game`;
+            : `🔓 ${name} unlocked a secret note in the hearts game`;
   await notifyAdmin(what);
   return Response.json({ ok: true });
 }

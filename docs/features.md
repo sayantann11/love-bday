@@ -7,6 +7,8 @@ Every feature can be switched off in **Dashboard → Settings → Features**.
 - **Midnight surprise**: at 23:59:50 IST the night before her birthday the frame counts down 10…1, then fireworks, "Happy Birthday", your voice note (upload it on the Birthday page), the "reasons I love you" over your photos, the song, then the gift. If the frame was off at midnight it plays during the first 15 minutes of the day instead.
 - **Reasons**: one per line on the Birthday page, or `/reason text` in Telegram.
 - **Gift**: a photo and a note she unwraps by tapping the box three times. The 🎁 button appears on her birthday.
+- **Wishes wall** (Dashboard → Wishes): send the share link to her friends and family. Each person leaves a message, and optionally a photo and a voice note (recorded right on the page). On her birthday, from 8 AM, the frame plays every wish one after another, and they stay in the ✨ menu all day. You can hide or delete any wish, close the link, or make a new one. Each new wish is sent to your Telegram.
+- **Birthday-week calendar** (Dashboard → Birthday): one door for each of the seven days before her birthday, each with words, a photo and/or a voice note. A door unlocks at midnight IST on its day. Locked doors are never sent to the frame, so nothing is spoiled early.
 
 ## Everyday (Dashboard → Surprises, or Telegram)
 
@@ -19,13 +21,27 @@ Every feature can be switched off in **Dashboard → Settings → Features**.
 | Catch the hearts: every 10 hearts unlocks a secret note | Surprises page, or `/secret text` |
 | Scratch cards | Surprises page (photo and/or text) |
 | Live hug, kiss, miss | `/hug`, `/kiss`, `/miss`, optionally followed by a short note |
+| Bedtime voice notes (a "Goodnight" button on the night screen; each tap plays the next) | Surprises page, or a Telegram voice note with the caption `/bedtime` |
+| Short videos in the slideshow (up to 60 s, MP4; play through once with sound) | Photos page → Add a short video |
+
+She can also **send you a selfie** from the ✨ menu: a 3-2-1 countdown, a preview, then Send. It arrives in your Telegram and on the Surprises page. On the phone this needs app version 1.2.0 or later.
 
 Automatic: **On this day** (photos whose memory date matches today's date in an earlier year), **Our story** timeline (photos with a memory date), **weather and moon** (set her city in Settings), **message reactions** (she taps an emoji, you get it in Telegram), **our song** (upload in Settings; plays after the surprise or every day at a set time).
 
 The ✨ button on the frame opens the Tulika OS app menu with all of these.
 
+## Privacy (Dashboard → Devices)
+
+- The website shows nothing without a device token: photos, messages and surprises only go to paired devices. The dashboard needs your login. The only public page is the wishes link, which shows no photos.
+- **Keep only your phone:** create a fresh token on the Devices page, give it to the phone over adb, check the phone appears as "Tulika OS app", then remove every other device (old tokens, browsers you tested with).
+- **App only:** when switched on, even a valid token is refused unless the request comes from the Tulika OS app. Leave it off while you test in a browser; turn it on once the phone is set up.
+
 ## Previewing
 
-Open the frame with `?demo=` to see a feature without changing anything: `surprise`, `gift`, `hug`, `kiss`, `morning`, `apps`, `letters`, `quiz`, `game`, `scratch`, `timeline`, `question`. For example `https://love-bday-nine.vercel.app/frame?demo=surprise` on a paired device.
+Open the frame with `?demo=` to see a feature without changing anything: `surprise`, `gift`, `hug`, `kiss`, `morning`, `apps`, `letters`, `quiz`, `game`, `scratch`, `timeline`, `question`, `wishes`, `advent`, `selfie`. For example `https://love-bday-nine.vercel.app/frame?demo=surprise` on a paired device.
 
 After deploying, press **Reconnect Telegram** in Settings once so the new commands show in Telegram's menu.
+
+## Testing without the real site
+
+`web/e2e/mock-supabase.mjs` is a stand-in backend with sample data (see the comment at its top). The **Android emulator test** GitHub Action builds the app, installs it on an Android 12 emulator as device owner, pairs it with that mock, and checks kiosk mode, every feature screen and a reboot. Its screenshots are in the run's `emulator-screenshots` artifact.

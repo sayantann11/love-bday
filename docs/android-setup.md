@@ -75,7 +75,17 @@ adb shell am start -n com.lovebday.frame/.MainActivity \
 
 The frame opens, a toast says "Frame settings saved", and the phone locks into kiosk mode.
 
-## 6. Reboot test
+## 6. Lock it to this phone
+
+Once the frame shows your photos:
+
+1. Dashboard → **Devices**. The phone appears as "Tulika OS app 1.2.0".
+2. Remove every other device (tokens you used in a browser for testing).
+3. Press **Turn on app only**. From then on, only this app can load the frame, even if someone had a token.
+
+For a fresh token just for the phone, use **Pair a new device** on the same page and run its `adb` command, then remove the old one.
+
+## 7. Reboot test
 
 `adb reboot`. The phone should come back straight into the frame, and Home, Back and Recents should do nothing.
 
@@ -102,6 +112,9 @@ Hold your finger on the **top-left corner** for **5 seconds**, enter the PIN, th
 - **Remove kiosk mode**: gives up device owner, so the phone is a normal phone again.
 
 ## Updating the app
+
+Version 1.2.0 adds the camera for the selfie screen. As device owner, the app grants itself camera access the first time she opens it, so there's no prompt.
+
 
 Download the new APK from Actions, then:
 

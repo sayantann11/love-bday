@@ -6,7 +6,7 @@ import { deleteNote, resetNote } from "../surprise-actions";
 import { NoteForm } from "../SurpriseForms";
 
 type Section = {
-  kind: "letter" | "morning" | "quiz" | "scratch" | "secret" | "question";
+  kind: "letter" | "morning" | "quiz" | "scratch" | "secret" | "question" | "bedtime";
   title: string;
   help: string;
 };
@@ -18,24 +18,27 @@ const SECTIONS: Section[] = [
   { kind: "quiz", title: "🧠 Love quiz", help: "She plays it from the ? button. Set the reward in Settings." },
   { kind: "scratch", title: "🪙 Scratch cards", help: "She scratches with her finger to reveal a photo or a promise." },
   { kind: "secret", title: "🔓 Hearts-game secrets", help: "Every 10 hearts she catches in the game unlocks the next one." },
+  { kind: "bedtime", title: "🌙 Bedtime voice notes", help: "At night a “Goodnight” button appears on the dark screen. Each tap plays the next one. You can also send a Telegram voice note with the caption /bedtime." },
 ];
 
 function noteStatus(n: Note, today: string): string {
   if (n.kind === "morning" || n.kind === "question")
     return n.shown_on ? (n.shown_on === today ? "Today" : `Shown ${n.shown_on}`) : "Waiting";
-  if (n.kind === "quiz") return "";
+  if (n.kind === "quiz" || n.kind === "bedtime") return "";
   return n.opened_at ? `Opened ${formatIst(n.opened_at)}` : "Sealed";
 }
 
 export default async function SurprisesPage() {
   const db = adminDb();
-  const [notesRes, answersRes] = await Promise.all([
-    db.from("notes").select(NOTE_COLUMNS).not("kind", "in", "(reason,gift)").order("sort_order").order("created_at"),
+  const [notesRes, answersRes, selfiesRes] = await Promise.all([
+    db.from("notes").select(NOTE_COLUMNS).not("kind", "in", "(reason,gift,advent)").order("sort_order").order("created_at"),
     db.from("answers").select("id, note_id, answer, created_at").order("created_at", { ascending: false }).limit(30),
+    db.from("selfies").select("id, image_path, created_at").order("created_at", { ascending: false }).limit(24),
   ]);
+  const selfies = selfiesRes.data ?? [];
   if (notesRes.error) throw new Error(notesRes.error.message);
   const notes = notesRes.data as Note[];
-  const urls = await signPaths(notes.map((n) => n.image_path));
+  const urls = await signPaths([...notes.flatMap((n) => [n.image_path, n.audio_path]), ...selfies.map((x) => x.image_path)]);
   const today = todayIst();
   const qTitle = new Map(notes.filter((n) => n.kind === "question").map((n) => [n.id, n.title]));
 
@@ -81,6 +84,9 @@ export default async function SurprisesPage() {
                           // eslint-disable-next-line @next/next/no-img-element
                           <img src={urls.get(n.image_path)} alt="" className="h-20 rounded object-cover" />
                         )}
+                        {n.kind === "bedtime" && n.audio_path && urls.get(n.audio_path) && (
+                          <audio src={urls.get(n.audio_path)} controls className="h-10" />
+                        )}
                         {st && <p className="text-xs text-stone-400">{st}</p>}
                       </div>
                       <div className="flex gap-2">
@@ -115,6 +121,24 @@ export default async function SurprisesPage() {
           </section>
         );
       })}
+
+      <section className="space-y-3">
+        <h2 className="font-serif text-xl">📸 Her selfies</h2>
+        <p className="text-sm text-stone-600">Selfies she sends from the frame. Each one also arrives in your Telegram.</p>
+        {selfies.length === 0 ? (
+          <p className="text-sm text-stone-400">None yet.</p>
+        ) : (
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+            {selfies.map((x) => (
+              <a key={x.id} href={urls.get(x.image_path)} target="_blank" rel="noreferrer" className="block">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={urls.get(x.image_path)} alt="" className="aspect-square w-full rounded-lg object-cover" />
+                <span className="text-xs text-stone-400">{formatIst(x.created_at)}</span>
+              </a>
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 }

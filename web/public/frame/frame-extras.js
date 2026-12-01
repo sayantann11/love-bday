@@ -528,6 +528,9 @@
     if (C.feature("scratch") && (x.scratch || []).length) list.push({ icon: "🪙", label: "Scratch cards", badge: (x.scratch || []).some(function (c) { return !isOpened(c); }), run: openScratchList });
     if (C.feature("timeline") && datedPhotos().length >= 2) list.push({ icon: "📅", label: "Our story", run: openTimeline });
     if (C.feature("gift") && x.gift && isOpened(x.gift)) list.push({ icon: "🎁", label: "Your gift", run: function () { openGift({}); } });
+    if (C.feature("wishes") && b && b.isToday && (x.wishes || []).length) list.push({ icon: "💝", label: "Wishes", badge: store.get(wishesKey()) !== "1", run: function () { openWishes({}); } });
+    if (adventVisible()) list.push({ icon: "🚪", label: "Birthday week", badge: adventBadge(), run: openAdvent });
+    if (canSelfie()) list.push({ icon: "📸", label: "Selfie", run: openSelfie });
     if (C.feature("surprise") && b && b.isToday && (x.reasons || []).length) list.push({ icon: "🎆", label: "Replay", run: function () { closeScreen(); startSurprise({ countdown: false, demo: true }); } });
     if (window.FrameNative && window.FrameNative.openWifiSettings) list.push({ icon: "📶", label: "Wi-Fi", run: function () { closeScreen(); window.FrameNative.openWifiSettings(); } });
     return list;
@@ -961,8 +964,303 @@
     openScreen(shell.node);
   }
 
+  // ---------------------------------------------------------- wishes wall ---
+  var wishesPlaying = false;
+  function wishesKey() {
+    var s = C.settings(), b = s && C.nextBirthday(s.birthday_date, C.now());
+    return "frame.wishes." + (b ? b.turning : "x");
+  }
+  function isBirthday() {
+    var s = C.settings();
+    return !!(s && s.birthday_date && C.nextBirthday(s.birthday_date, C.now()).isToday);
+  }
+  function checkWishes(t) {
+    var list = extras().wishes || [];
+    if (wishesPlaying || !list.length || !C.feature("wishes") || !isBirthday()) return;
+    if (t.h < 8 || screen || surpriseRunning || C.messageOpen() || C.isNight()) return;
+    if (store.get(wishesKey()) === "1") return;
+    openWishes({});
+  }
+  function openWishes(opts) {
+    var list = extras().wishes || [];
+    if (!list.length) { if (opts.demo) C.toast("No wishes yet. Share the link from the dashboard's Wishes page."); return; }
+    if (!opts.demo) store.set(wishesKey(), "1");
+    wishesPlaying = true;
+    stopSong();
+    var node = el("div", "xscreen wishes");
+    var close = el("button", "xclose", "×");
+    node.appendChild(close);
+    var stage = el("div", "wish-stage");
+    node.appendChild(stage);
+    var count = el("div", "wish-count");
+    node.appendChild(count);
+    var i = -1, timer = null, audio = null;
+    function stopAudio() { if (audio) { try { audio.pause(); } catch (e) { /* ignore */ } audio = null; } }
+    function next() {
+      clearTimeout(timer);
+      stopAudio();
+      i++;
+      stage.innerHTML = "";
+      if (i === 0) {
+        var intro = el("div", "wish-intro");
+        intro.appendChild(el("div", "wi-num serif", String(list.length)));
+        intro.appendChild(el("div", "wi-text serif", list.length === 1 ? "birthday wish for you, " + C.name() : "birthday wishes for you, " + C.name()));
+        intro.appendChild(el("div", "wi-sub", "from the people who love you ❤"));
+        stage.appendChild(intro);
+        C.confetti(5000);
+        count.textContent = "";
+        timer = setTimeout(next, 4500);
+        return;
+      }
+      var w = list[i - 1];
+      if (!w) { finish(); return; }
+      var card = el("div", "wish-card");
+      if (w.image_url) {
+        var bg = el("div", "wish-bg");
+        bg.style.backgroundImage = "url(\"" + w.image_url + "\")";
+        card.appendChild(bg);
+        var img = el("img", "wish-img");
+        img.src = w.image_url;
+        img.alt = "";
+        card.appendChild(img);
+      }
+      var words = el("div", "wish-words" + (w.image_url ? " over" : ""));
+      if (w.body) words.appendChild(el("div", "wish-body serif" + (w.body.length > 220 ? " long" : ""), w.body));
+      if (w.audio_url) words.appendChild(el("div", "wish-note", "♪ voice note"));
+      words.appendChild(el("div", "wish-from serif", "— " + w.name));
+      card.appendChild(words);
+      stage.appendChild(card);
+      void card.offsetWidth;
+      card.classList.add("in");
+      count.textContent = i + " / " + list.length;
+      var readMs = Math.min(16000, 6000 + (w.body || "").length * 45);
+      if (w.audio_url) {
+        audio = new Audio();
+        audio.src = w.audio_url;
+        var a = audio, started = Date.now();
+        a.onended = function () { if (audio === a) timer = setTimeout(next, Math.max(1500, readMs - (Date.now() - started))); };
+        var p = a.play();
+        if (p && p.catch) p.catch(function () { if (audio === a) timer = setTimeout(next, readMs); });
+        timer = setTimeout(next, 180000); // safety
+      } else {
+        timer = setTimeout(next, readMs);
+      }
+      if (i < list.length) {
+        var nx = list[i];
+        if (nx && nx.image_url) C.preload(nx.image_url).catch(function () {});
+      }
+    }
+    function finish() {
+      stage.innerHTML = "";
+      count.textContent = "";
+      var end = el("div", "wish-intro");
+      end.appendChild(el("div", "wi-text serif", "So many people love you, " + C.name() + " ❤"));
+      end.appendChild(el("div", "wi-sub", "Happy birthday! — " + sender()));
+      var again = el("button", "pill ghost", "Watch again");
+      on(again, "click", function (e) { e.stopPropagation(); i = -1; next(); });
+      end.appendChild(again);
+      stage.appendChild(end);
+      C.confetti(6000);
+      timer = setTimeout(closeScreen, 20000);
+    }
+    on(stage, "click", function () { if (i >= 0 && i <= list.length) next(); });
+    on(close, "click", closeScreen);
+    openScreen(node, function () { clearTimeout(timer); stopAudio(); wishesPlaying = false; });
+    next();
+  }
+
+  // ------------------------------------------------------ birthday week ---
+  function adventDoors() { return extras().advent || []; }
+  function adventVisible() {
+    var doors = adventDoors();
+    if (!doors.length || !C.feature("advent")) return false;
+    var last = C.parseDate(doors[doors.length - 1].date), t = C.ist(C.now());
+    return C.dayNo(t.y, t.m, t.d) <= C.dayNo(last.y, last.m, last.d) + 1;
+  }
+  function adventBadge() {
+    return adventDoors().some(function (d) { return d.unlocked && !isOpened(d); });
+  }
+  var DOOR_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  function openAdvent() {
+    var shell = appShell("Birthday week", "advent-app");
+    var s = C.settings(), b = s && C.nextBirthday(s.birthday_date, C.now());
+    shell.body.appendChild(el("div", "advent-sub", b && !b.isToday ? b.days + (b.days === 1 ? " sleep" : " sleeps") + " until your birthday 🎂" : "Happy birthday ❤"));
+    var grid = el("div", "doors");
+    adventDoors().forEach(function (d, i) {
+      var dt = C.parseDate(d.date);
+      var cls = "door" + (!d.unlocked ? " locked" : isOpened(d) ? " opened" : " ready");
+      var door = el("button", cls);
+      door.appendChild(el("span", "door-num serif", String(i + 1)));
+      door.appendChild(el("span", "door-date", dt.d + " " + DOOR_MONTHS[dt.m - 1]));
+      door.appendChild(el("span", "door-state", !d.unlocked ? "🔒" : isOpened(d) ? "❤" : "open me"));
+      on(door, "click", function () {
+        if (!d.unlocked) { C.toast("This door opens on " + dt.d + " " + DOOR_MONTHS[dt.m - 1] + " ✨"); vibrate(20); return; }
+        if (isOpened(d)) { readDoor(d, i); return; }
+        door.classList.add("swing");
+        vibrate(40);
+        setTimeout(function () { markOpened(d); C.confetti(2500); readDoor(d, i); }, 900);
+      });
+      grid.appendChild(door);
+    });
+    shell.body.appendChild(grid);
+    openScreen(shell.node);
+  }
+  function readDoor(d, i) {
+    var shell = appShell("Day " + (i + 1) + (d.title ? " · " + d.title : ""), "paper");
+    if (d.image_url) { var img = el("img", "paper-img"); img.src = d.image_url; img.alt = ""; shell.body.appendChild(img); }
+    if (d.body) shell.body.appendChild(el("div", "paper-text serif", d.body));
+    var audio = null;
+    if (d.audio_url) {
+      var bt = el("button", "pill", "▶ Play voice note");
+      on(bt, "click", function () {
+        if (audio && !audio.paused) { audio.pause(); bt.textContent = "▶ Play"; return; }
+        if (!audio) { audio = new Audio(); audio.src = d.audio_url; audio.onended = function () { bt.textContent = "▶ Play again"; }; }
+        audio.play(); bt.textContent = "❚❚ Pause";
+      });
+      shell.body.appendChild(bt);
+    }
+    shell.body.appendChild(el("div", "paper-sign serif", "— " + sender()));
+    var back = el("button", "pill ghost", "← All doors");
+    on(back, "click", openAdvent);
+    shell.body.appendChild(back);
+    openScreen(shell.node, function () { if (audio) audio.pause(); });
+  }
+
+  // ------------------------------------------------------------ bedtime ---
+  var bedtimeBtn = el("button", "bedtime-btn", "");
+  bedtimeBtn.hidden = true;
+  $("night").appendChild(bedtimeBtn);
+  var bedtimeAudio = null, bedtimeIdx = +(store.get("frame.bedtimeIdx") || 0);
+  function bedtimeList() { return C.feature("bedtime") ? (extras().bedtime || []) : []; }
+  function renderBedtime() {
+    var list = bedtimeList();
+    bedtimeBtn.hidden = !list.length;
+    bedtimeBtn.textContent = bedtimeAudio ? "❚❚  sweet dreams…" : "🌙  Goodnight from " + sender();
+  }
+  function stopBedtime() {
+    if (bedtimeAudio) { try { bedtimeAudio.pause(); } catch (e) { /* ignore */ } }
+    bedtimeAudio = null;
+    renderBedtime();
+  }
+  on(bedtimeBtn, "click", function (e) {
+    e.stopPropagation(); // don't wake the screen
+    if (bedtimeAudio) { stopBedtime(); return; }
+    var list = bedtimeList();
+    if (!list.length) return;
+    var clip = list[bedtimeIdx % list.length];
+    bedtimeIdx = (bedtimeIdx + 1) % list.length;
+    store.set("frame.bedtimeIdx", String(bedtimeIdx));
+    stopSong();
+    var a = new Audio();
+    a.src = clip.audio_url;
+    a.volume = 0.8;
+    a.onended = stopBedtime;
+    a.onerror = stopBedtime;
+    bedtimeAudio = a;
+    var p = a.play();
+    if (p && p.catch) p.catch(stopBedtime);
+    renderBedtime();
+  });
+
+  // ------------------------------------------------------------- selfie ---
+  function canSelfie() {
+    return C.feature("selfie") && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+  }
+  function openSelfie() {
+    var shell = appShell("A selfie for " + sender(), "selfie-app");
+    var box = el("div", "selfie-box");
+    var video = el("video", "selfie-video");
+    video.setAttribute("playsinline", "");
+    video.muted = true;
+    box.appendChild(video);
+    var shot = el("img", "selfie-shot");
+    shot.hidden = true;
+    shot.alt = "";
+    box.appendChild(shot);
+    var count = el("div", "selfie-count serif");
+    box.appendChild(count);
+    shell.body.appendChild(box);
+    var row = el("div", "selfie-row");
+    var take = el("button", "pill", "📸 Take photo");
+    var retake = el("button", "pill ghost", "Retake");
+    var send = el("button", "pill", "Send ❤");
+    retake.hidden = true;
+    send.hidden = true;
+    row.appendChild(take); row.appendChild(retake); row.appendChild(send);
+    shell.body.appendChild(row);
+    var note = el("div", "selfie-note", "");
+    shell.body.appendChild(note);
+    var stream = null, dataUrl = null, timers = [];
+    function stopCam() { if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; } }
+    function startCam() {
+      note.textContent = "Starting the camera…";
+      navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 1280 } }, audio: false })
+        .then(function (s) {
+          stream = s;
+          video.srcObject = s;
+          var p = video.play();
+          if (p && p.catch) p.catch(function () {});
+          note.textContent = "";
+        }, function () {
+          note.textContent = "The camera isn't available. On the frame, update the Tulika OS app and allow the camera.";
+          take.hidden = true;
+        });
+    }
+    function capture() {
+      var w = video.videoWidth, h = video.videoHeight;
+      if (!w || !h) return;
+      var scale = Math.min(1, 1080 / Math.max(w, h));
+      var c = document.createElement("canvas");
+      c.width = Math.round(w * scale); c.height = Math.round(h * scale);
+      var ctx = c.getContext("2d");
+      ctx.translate(c.width, 0); ctx.scale(-1, 1); // match the mirrored preview
+      ctx.drawImage(video, 0, 0, c.width, c.height);
+      dataUrl = c.toDataURL("image/jpeg", 0.85);
+      shot.src = dataUrl;
+      shot.hidden = false;
+      video.hidden = true;
+      box.classList.add("flash");
+      setTimeout(function () { box.classList.remove("flash"); }, 400);
+      take.hidden = true; retake.hidden = false; send.hidden = false;
+      stopCam();
+    }
+    on(take, "click", function () {
+      take.disabled = true;
+      var n = 3;
+      (function step() {
+        if (n === 0) { count.textContent = ""; take.disabled = false; capture(); return; }
+        count.textContent = String(n--);
+        vibrate(20);
+        timers.push(setTimeout(step, 800));
+      })();
+    });
+    on(retake, "click", function () {
+      dataUrl = null; shot.hidden = true; video.hidden = false;
+      take.hidden = false; retake.hidden = true; send.hidden = true; note.textContent = "";
+      startCam();
+    });
+    on(send, "click", function () {
+      if (!dataUrl) return;
+      if (demo) { note.textContent = "Demo: not sent."; return; }
+      send.disabled = true; retake.disabled = true;
+      note.textContent = "Sending…";
+      C.api("/api/frame/selfie", { method: "POST", json: { image: dataUrl } }).then(function (res) {
+        if (!res.ok) throw new Error(String(res.status));
+        note.textContent = "Sent to " + sender() + " ❤";
+        C.floatHearts();
+        timers.push(setTimeout(closeScreen, 2200));
+      }).catch(function () {
+        send.disabled = false; retake.disabled = false;
+        note.textContent = C.isOnline() ? "Couldn't send it. Try again?" : "No internet right now. Try again when Wi-Fi is back.";
+      });
+    });
+    openScreen(shell.node, function () { stopCam(); timers.forEach(clearTimeout); });
+    startCam();
+  }
+
   // -------------------------------------------------------------- wiring ---
   C.on("state", function () {
+    renderBedtime();
     checkEvents();
     renderWeather();
     updateGiftButton();
@@ -972,6 +1270,8 @@
     checkSurprise();
     checkMorning(t);
     checkSong(t);
+    checkWishes(t);
+    if (bedtimeAudio && !C.isNight()) stopBedtime();
     renderMoon();
     if (t.min % 5 === 0) updateGiftButton();
     updateAppsButton();
@@ -983,7 +1283,7 @@
   });
 
   // First paint with whatever state frame.js already has (from cache or the first poll).
-  if (C.state()) { renderWeather(); updateGiftButton(); updateAppsButton(); checkEvents(); }
+  if (C.state()) { renderWeather(); updateGiftButton(); updateAppsButton(); checkEvents(); renderBedtime(); }
   renderMoon();
 
   if (demo) {
@@ -1000,6 +1300,9 @@
       else if (demo === "letters") openLetters();
       else if (demo === "scratch") openScratchList();
       else if (demo === "question") openQuestion();
+      else if (demo === "wishes") openWishes({ demo: true });
+      else if (demo === "advent") openAdvent();
+      else if (demo === "selfie") openSelfie();
     }, 2500);
   }
 })();

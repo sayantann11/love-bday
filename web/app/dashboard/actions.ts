@@ -30,8 +30,15 @@ function text(form: FormData, key: string): string | null {
 // ---------------------------------------------------------------- uploads ---
 
 /** Step 1 of an upload: the browser gets a one-time URL and PUTs the file straight to storage. */
-export async function startUpload(kind: "photo" | "audio", contentType: string) {
+const VIDEO_EXT: Record<string, string> = { "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov" };
+
+export async function startUpload(kind: "photo" | "audio" | "video", contentType: string) {
   await requireAdmin();
+  if (kind === "video") {
+    const ext = VIDEO_EXT[contentType.split(";")[0]];
+    if (!ext) throw new Error("Please choose an MP4 video.");
+    return createUploadTarget(`videos/${randomUUID()}.${ext}`);
+  }
   if (kind === "photo") {
     if (!contentType.startsWith("image/")) throw new Error("Please choose an image file.");
     return createUploadTarget(`incoming/${randomUUID()}`);
@@ -58,6 +65,35 @@ export async function finishPhotoUpload(incomingPath: string): Promise<{ ok: tru
     return { ok: true };
   } finally {
     await files.remove([incomingPath]);
+  }
+}
+
+/** Step 2 for videos: the browser uploaded the clip and a poster frame; turn the poster into the slide image. */
+export async function finishVideoUpload(input: {
+  videoPath: string;
+  posterPath: string;
+  duration: number;
+  caption?: string | null;
+}): Promise<{ ok: true } | { ok: false; error: string }> {
+  await requireAdmin();
+  if (!/^videos\/[0-9a-f-]{36}\.(mp4|webm|mov)$/.test(input.videoPath)) return { ok: false, error: "Bad video path." };
+  if (!/^incoming\/[0-9a-f-]{36}$/.test(input.posterPath)) return { ok: false, error: "Bad poster path." };
+  const files = bucket();
+  try {
+    const { data: blob, error } = await files.download(input.posterPath);
+    if (error || !blob) return { ok: false, error: `Upload not found: ${error?.message}` };
+    const res = await addPhoto(Buffer.from(await blob.arrayBuffer()), input.caption ?? null, {
+      videoPath: input.videoPath,
+      duration: Math.max(0, Math.min(600, Number(input.duration) || 0)),
+    });
+    if (!res.ok) {
+      await files.remove([input.videoPath]);
+      return res;
+    }
+    revalidatePath("/dashboard/photos");
+    return { ok: true };
+  } finally {
+    await files.remove([input.posterPath]);
   }
 }
 
@@ -109,11 +145,11 @@ export async function deletePhoto(form: FormData) {
   await requireAdmin();
   const id = String(form.get("id"));
   const db = adminDb();
-  const { data: photo } = await db.from("photos").select("storage_path, thumb_path").eq("id", id).maybeSingle();
+  const { data: photo } = await db.from("photos").select("storage_path, thumb_path, video_path").eq("id", id).maybeSingle();
   if (!photo) return;
   const { error } = await db.from("photos").delete().eq("id", id);
   if (error) throw new Error(error.message);
-  await bucket().remove([photo.storage_path, photo.thumb_path]);
+  await bucket().remove([photo.storage_path, photo.thumb_path, ...(photo.video_path ? [photo.video_path] : [])]);
   revalidatePath("/dashboard/photos");
 }
 
@@ -170,6 +206,7 @@ const FEATURE_DEFAULTS: Record<keyof Features, true> = {
   surprise: true, gift: true, letters: true, morning_note: true, on_this_day: true,
   weather: true, song: true, hugs: true, reactions: true,
   quiz: true, game: true, scratch: true, timeline: true, question: true,
+  wishes: true, advent: true, selfie: true, bedtime: true, videos: true,
 };
 
 export async function saveSettings(_prev: SettingsState, form: FormData): Promise<SettingsState> {

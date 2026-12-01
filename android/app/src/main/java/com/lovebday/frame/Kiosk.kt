@@ -85,6 +85,17 @@ object Kiosk {
         }
     }
 
+    /** As device owner, grants a runtime permission without a prompt (no-op otherwise). */
+    fun grantPermission(activity: Activity, permission: String) {
+        if (!isDeviceOwner(activity) || Build.VERSION.SDK_INT < 23) return
+        guard("grant $permission") {
+            dpm(activity).setPermissionGrantState(
+                AdminReceiver.component(activity), activity.packageName, permission,
+                DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED
+            )
+        }
+    }
+
     /** Removes all policies and gives up device owner, so the phone is a normal phone again. */
     fun removeDeviceOwner(activity: Activity) {
         stopLock(activity)

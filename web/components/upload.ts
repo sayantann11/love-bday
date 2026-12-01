@@ -1,7 +1,7 @@
 import { startUpload } from "@/app/dashboard/actions";
 
 /** Uploads a file straight from the browser to private storage; returns its storage path. */
-export async function uploadDirect(kind: "photo" | "audio", file: File): Promise<string> {
+export async function uploadDirect(kind: "photo" | "audio" | "video", file: File | Blob): Promise<string> {
   const target = await startUpload(kind, file.type);
   const res = await fetch(target.signedUrl, {
     method: "PUT",

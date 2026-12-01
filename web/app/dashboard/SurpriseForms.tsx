@@ -111,7 +111,7 @@ export function GiftForm({ gift }: {
   );
 }
 
-type Kind = "letter" | "morning" | "quiz" | "scratch" | "secret" | "question";
+type Kind = "letter" | "morning" | "quiz" | "scratch" | "secret" | "question" | "advent" | "bedtime";
 
 const COPY: Record<Kind, { title?: string; titlePh?: string; body: string; bodyPh: string; image?: boolean; audio?: boolean; button: string }> = {
   letter: { title: "Envelope says", titlePh: "Open when you miss me", body: "Letter", bodyPh: "My love, if you're reading this…", image: true, audio: true, button: "Seal letter" },
@@ -120,9 +120,11 @@ const COPY: Record<Kind, { title?: string; titlePh?: string; body: string; bodyP
   scratch: { title: "Card label (optional)", titlePh: "Scratch me 💋", body: "Hidden message", bodyPh: "Coupon: one free hug, no expiry", image: true, button: "Add card" },
   secret: { body: "Secret notes (one per line)", bodyPh: "You're my favourite notification\nI still get butterflies", button: "Add secrets" },
   question: { body: "Questions (one per line, one per day)", bodyPh: "What made you smile today?\nWhat should we do this weekend?", button: "Add questions" },
+  advent: { title: "Door label (optional)", titlePh: "A memory from our first trip", body: "Behind the door", bodyPh: "Remember this day? ❤", image: true, audio: true, button: "Save door" },
+  bedtime: { title: "Name (optional)", titlePh: "Goodnight story", body: "", bodyPh: "", audio: true, button: "Add voice note" },
 };
 
-export function NoteForm({ kind }: { kind: Kind }) {
+export function NoteForm({ kind, date }: { kind: Kind; date?: string }) {
   const [state, action, pending] = useActionState<FormState, FormData>(addNote, {});
   const [busy, setBusy] = useState(false);
   const form = useRef<HTMLFormElement>(null);
@@ -131,6 +133,7 @@ export function NoteForm({ kind }: { kind: Kind }) {
   return (
     <form ref={form} action={action} className="space-y-3">
       <input type="hidden" name="kind" value={kind} />
+      {date && <input type="hidden" name="date" value={date} />}
       {c.title && (
         <div>
           <label className="label">{c.title}</label>
@@ -143,14 +146,14 @@ export function NoteForm({ kind }: { kind: Kind }) {
           <textarea name="options" rows={4} className="input" placeholder={"Cafe Coffee Day\nThe metro\nCollege library"} />
           <p className="mt-1 text-xs text-stone-500">The frame shuffles them.</p>
         </div>
-      ) : (
+      ) : !c.body ? null : (
         <div>
           <label className="label">{c.body}</label>
           <textarea name="body" rows={kind === "letter" ? 6 : 4} className="input font-serif text-base" placeholder={c.bodyPh} />
         </div>
       )}
       {c.image && <Upload kind="photo" name="image" label="Photo (optional)" accept="image/*" onBusy={setBusy} />}
-      {c.audio && <Upload kind="audio" name="audio_path" label="Voice note (optional)" accept="audio/*" onBusy={setBusy} />}
+      {c.audio && <Upload kind="audio" name="audio_path" label={kind === "bedtime" ? "Voice note" : "Voice note (optional)"} accept="audio/*" onBusy={setBusy} />}
       <Status state={state} />
       <button className="btn-primary" disabled={pending || busy}>{pending ? "Saving…" : c.button}</button>
     </form>

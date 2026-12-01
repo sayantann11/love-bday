@@ -20,6 +20,11 @@ export type Features = {
   scratch: boolean;
   timeline: boolean;
   question: boolean;
+  wishes: boolean;
+  advent: boolean;
+  selfie: boolean;
+  bedtime: boolean;
+  videos: boolean;
 };
 
 export type SongMode = "off" | "birthday" | "daily";
@@ -46,15 +51,24 @@ export type Settings = {
   weather_lat: number | null;
   weather_lon: number | null;
   quiz_reward: string | null;
+  wishes_open: boolean;
+  app_only: boolean;
   updated_at: string;
 };
 
 export const SETTINGS_COLUMNS =
   "display_name, birthday_date, countdown_label, countdown_date, slideshow_seconds, night_start, night_end, orientation, image_max_width, image_max_height, features, " +
-  "sender_name, surprise_audio_path, song_path, song_title, song_mode, song_time, weather_city, weather_lat, weather_lon, quiz_reward, updated_at";
+  "sender_name, surprise_audio_path, song_path, song_title, song_mode, song_time, weather_city, weather_lat, weather_lon, quiz_reward, wishes_open, app_only, updated_at";
 
 export async function getSettings(): Promise<Settings> {
   const { data, error } = await adminDb().from("settings").select(SETTINGS_COLUMNS).eq("id", 1).single();
   if (error) throw new Error(`Could not load settings: ${error.message}`);
   return data as unknown as Settings;
+}
+
+/** The wishes share-link code. Kept out of SETTINGS_COLUMNS so it never reaches the frame. */
+export async function getWishCode(): Promise<string> {
+  const { data, error } = await adminDb().from("settings").select("wish_code").eq("id", 1).single();
+  if (error) throw new Error(`Could not load settings: ${error.message}`);
+  return (data as { wish_code: string }).wish_code;
 }

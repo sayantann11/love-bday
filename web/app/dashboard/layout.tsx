@@ -10,6 +10,8 @@ const NAV = [
   { href: "/dashboard/messages", label: "Messages" },
   { href: "/dashboard/birthday", label: "Birthday" },
   { href: "/dashboard/surprises", label: "Surprises" },
+  { href: "/dashboard/wishes", label: "Wishes" },
+  { href: "/dashboard/devices", label: "Devices" },
   { href: "/dashboard/settings", label: "Settings" },
 ];
 

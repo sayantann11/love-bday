@@ -260,9 +260,47 @@
 
   function scheduleNext() {
     clearTimeout(slideTimer);
-    if (paused()) return;
+    if (paused()) { if (currentVideo) { try { currentVideo.pause(); } catch (e) { /* ignore */ } } return; }
     var secs = (settings() && settings().slideshow_seconds) || 12;
+    if (currentVideo) {
+      // A video slide stays until the clip ends (with a safety timeout in case "ended" never fires).
+      playVideo(currentVideo);
+      secs = Math.max(secs, Math.min(90, (currentVideo.expected || 30) + 4));
+    }
     slideTimer = setTimeout(showNext, secs * 1000);
+  }
+
+  // -------------------------------------------------------------- videos ---
+  var currentVideo = null;
+  function playVideo(v) {
+    var p;
+    try { p = v.play(); } catch (e) { return; }
+    // Autoplay with sound can be refused (plain browsers); fall back to muted.
+    if (p && p.catch) p.catch(function () { if (!v.muted) { v.muted = true; try { v.play(); } catch (e) { /* ignore */ } } });
+  }
+  function clearVideo(slide) {
+    var old = slide.querySelector("video");
+    if (old) {
+      try { old.pause(); } catch (e) { /* ignore */ }
+      old.removeAttribute("src");
+      try { old.load(); } catch (e) { /* ignore */ }
+      slide.removeChild(old);
+    }
+  }
+  function attachVideo(slide, p) {
+    var v = document.createElement("video");
+    v.className = "slide-video";
+    v.setAttribute("playsinline", "");
+    v.setAttribute("webkit-playsinline", "");
+    v.preload = "auto";
+    v.poster = p.url;
+    v.muted = false;
+    v.expected = p.duration || 30;
+    v.src = p.video_url;
+    v.addEventListener("ended", function () { if (currentVideo === v) showNext(); });
+    v.addEventListener("error", function () { if (currentVideo === v) { currentVideo = null; scheduleNext(); } });
+    slide.appendChild(v);
+    return v;
   }
 
   function showNext() {
@@ -288,6 +326,7 @@
   function swapTo(p) {
     var back = front === 0 ? 1 : 0;
     var el = slides[back];
+    clearVideo(el);
     var img = el.querySelector("img");
     img.crossOrigin = "anonymous";
     img.src = p.url;
@@ -300,6 +339,9 @@
     void el.offsetWidth; // restart the Ken Burns animation
     el.classList.add("show");
     if (front >= 0) slides[front].classList.remove("show");
+    var prev = front >= 0 ? slides[front] : null;
+    if (prev) setTimeout(function () { if (!prev.classList.contains("show")) clearVideo(prev); }, 1800);
+    currentVideo = p.video_url && feature("videos") ? attachVideo(el, p) : null;
     front = back;
     currentId = p.id;
     renderCaption(p);
@@ -340,6 +382,7 @@
   var wasBirthday = null;
   function tick() {
     var d = now(), t = ist(d), s = settings();
+    if (currentVideo && paused() && !currentVideo.paused) { try { currentVideo.pause(); } catch (e) { /* ignore */ } }
     var time = pad(t.h) + ":" + pad(t.min);
     $("clock").textContent = time;
     $("date").textContent = DAYS[t.dow] + ", " + t.d + " " + MONTHS[t.m - 1];
@@ -697,6 +740,7 @@
     photos: rawPhotos,
     preload: preload,
     toast: toast,
+    api: api,
     confetti: confetti,
     floatHearts: floatHearts,
     burst: burst,

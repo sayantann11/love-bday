@@ -6,6 +6,8 @@ import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.content.pm.PackageManager
+import android.Manifest
 import android.graphics.Color
 import android.net.ConnectivityManager
 import android.net.Network
@@ -26,6 +28,7 @@ import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.WindowManager
+import android.webkit.PermissionRequest
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
@@ -164,7 +167,10 @@ class MainActivity : Activity() {
         extras.getString("pin")?.trim()?.takeIf { it.length >= 4 }?.let {
             prefs.exitPin = it; changed = true
         }
-        extras.getString("url")?.trim()?.takeIf { it.startsWith("https://") }?.let {
+        // https only, except the emulator test server (10.0.2.2) in debug builds.
+        extras.getString("url")?.trim()?.takeIf {
+            it.startsWith("https://") || (BuildConfig.DEBUG && it.startsWith("http://10.0.2.2:"))
+        }?.let {
             prefs.frameUrl = it; changed = true
         }
         if (changed) {
@@ -205,8 +211,48 @@ class MainActivity : Activity() {
         if (BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true)
 
         wv.addJavascriptInterface(FrameBridge(this), "FrameNative")
-        wv.webChromeClient = WebChromeClient()
+        wv.webChromeClient = FrameChromeClient()
         return wv
+    }
+
+    // ----- Camera for the frame's selfie screen -----
+
+    private var pendingCamera: PermissionRequest? = null
+
+    /** Lets only the frame's own page use the camera (the selfie screen), never microphone or other sites. */
+    private inner class FrameChromeClient : WebChromeClient() {
+        override fun onPermissionRequest(request: PermissionRequest) {
+            runOnUiThread {
+                val wantsCamera = request.resources.contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE)
+                val ours = request.origin?.host == Uri.parse(prefs.frameUrl).host
+                if (!wantsCamera || !ours) { request.deny(); return@runOnUiThread }
+                if (hasCamera()) { request.grant(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE)); return@runOnUiThread }
+                if (Build.VERSION.SDK_INT >= 23) {
+                    Kiosk.grantPermission(this@MainActivity, Manifest.permission.CAMERA)
+                    if (hasCamera()) { request.grant(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE)); return@runOnUiThread }
+                    pendingCamera?.deny()
+                    pendingCamera = request
+                    requestPermissions(arrayOf(Manifest.permission.CAMERA), REQ_CAMERA)
+                } else {
+                    request.deny()
+                }
+            }
+        }
+
+        override fun onPermissionRequestCanceled(request: PermissionRequest) {
+            if (pendingCamera == request) pendingCamera = null
+        }
+    }
+
+    private fun hasCamera(): Boolean =
+        Build.VERSION.SDK_INT < 23 || checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != REQ_CAMERA) return
+        val req = pendingCamera ?: return
+        pendingCamera = null
+        if (hasCamera()) req.grant(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE)) else req.deny()
     }
 
     private fun createWebView() {
@@ -454,6 +500,7 @@ class MainActivity : Activity() {
     private fun isPaused() = SystemClock.elapsedRealtime() < pausedUntil
 
     private companion object {
+        private const val REQ_CAMERA = 8
         const val RETRY_MS = 15_000L
         const val HOLD_MS = 5_000L
         const val PAUSE_MS = 10 * 60_000L

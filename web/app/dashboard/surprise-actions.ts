@@ -171,6 +171,45 @@ export async function addNote(_prev: FormState, form: FormData): Promise<FormSta
       return { ok: "Question added." };
     }
 
+    if (kind === "advent") {
+      // One door per day: saving a day replaces what was behind that door.
+      const date = text(form, "date");
+      if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: "Missing the door's date." };
+      const image = await storeImage(text(form, "image"));
+      if (!body && !image && !audio) return { error: "Add some words, a photo or a voice note." };
+      const { data: old } = await db.from("notes").select("id, image_path, audio_path").eq("kind", "advent").eq("shown_on", date);
+      const { error } = await db.from("notes").insert({
+        kind,
+        title: title?.slice(0, 120) ?? null,
+        body: body.slice(0, 4000),
+        image_path: image,
+        audio_path: audio,
+        shown_on: date,
+        sort_order: Number(date.replace(/-/g, "")),
+      });
+      if (error) return { error: error.message };
+      if (old?.length) {
+        await db.from("notes").delete().in("id", old.map((o) => o.id));
+        await removeFiles(old.flatMap((o) => [o.image_path, o.audio_path]));
+      }
+      refresh();
+      return { ok: "Door ready 🚪" };
+    }
+
+    if (kind === "bedtime") {
+      if (!audio) return { error: "Choose a voice note first." };
+      const { error } = await db.from("notes").insert({
+        kind,
+        title: title?.slice(0, 120) ?? null,
+        body: "",
+        audio_path: audio,
+        sort_order: await nextOrder(kind),
+      });
+      if (error) return { error: error.message };
+      refresh();
+      return { ok: "Bedtime voice note added 🌙" };
+    }
+
     if (kind === "letter" || kind === "scratch") {
       if (kind === "letter" && !title) return { error: "Give the letter a title, like “Open when you miss me”." };
       const image = await storeImage(text(form, "image"));
@@ -209,7 +248,49 @@ export async function deleteNote(form: FormData) {
 export async function resetNote(form: FormData) {
   await requireAdmin();
   const id = String(form.get("id"));
-  const { error } = await adminDb().from("notes").update({ opened_at: null, shown_on: null }).eq("id", id);
+  const db = adminDb();
+  const { data } = await db.from("notes").select("kind").eq("id", id).maybeSingle();
+  // An advent door keeps its date; everything else also becomes available again.
+  const patch = data?.kind === "advent" ? { opened_at: null } : { opened_at: null, shown_on: null };
+  const { error } = await db.from("notes").update(patch).eq("id", id);
   if (error) throw new Error(error.message);
   refresh();
+}
+
+// -------------------------------------------------------------- wishes ---
+
+export async function setWishHidden(form: FormData) {
+  await requireAdmin();
+  const { error } = await adminDb().from("wishes").update({ hidden: form.get("hidden") === "1" }).eq("id", String(form.get("id")));
+  if (error) throw new Error(error.message);
+  revalidatePath("/dashboard/wishes");
+}
+
+export async function deleteWish(form: FormData) {
+  await requireAdmin();
+  const db = adminDb();
+  const id = String(form.get("id"));
+  const { data } = await db.from("wishes").select("image_path, audio_path").eq("id", id).maybeSingle();
+  if (!data) return;
+  const { error } = await db.from("wishes").delete().eq("id", id);
+  if (error) throw new Error(error.message);
+  await removeFiles([data.image_path, data.audio_path]);
+  revalidatePath("/dashboard/wishes");
+}
+
+/** Opens or closes the share link. */
+export async function setWishesOpen(form: FormData) {
+  await requireAdmin();
+  const { error } = await adminDb().from("settings").update({ wishes_open: form.get("open") === "1" }).eq("id", 1);
+  if (error) throw new Error(error.message);
+  revalidatePath("/dashboard/wishes");
+}
+
+/** Makes a new share link; the old one stops working. */
+export async function rotateWishCode() {
+  await requireAdmin();
+  const code = randomUUID().replace(/-/g, "").slice(0, 20);
+  const { error } = await adminDb().from("settings").update({ wish_code: code }).eq("id", 1);
+  if (error) throw new Error(error.message);
+  revalidatePath("/dashboard/wishes");
 }
