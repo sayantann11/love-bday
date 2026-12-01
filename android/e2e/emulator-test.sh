@@ -17,6 +17,7 @@ open_url() { adb shell am start -n "$PKG/.MainActivity" --es url "'$1'" >/dev/nu
 
 adb wait-for-device
 adb reverse tcp:3055 tcp:3055
+adb reverse tcp:54321 tcp:54321  # test media (signed URLs point at the mock on 127.0.0.1)
 adb shell getprop ro.build.version.release
 adb logcat -c
 
@@ -47,7 +48,7 @@ check "Home, Recents and Back don't leave the frame" "grep -q $PKG $OUT/focus-af
 
 echo "== live hug from Telegram (mock)"
 curl -s "http://127.0.0.1:54321/mock/hug?kind=hug" >/dev/null
-sleep 14; shot 04-live-hug
+sleep 8; shot 04-live-hug
 
 echo "== feature screens (demo mode)"
 for d in apps surprise gift letters advent wishes quiz game scratch timeline question selfie; do
@@ -64,6 +65,7 @@ adb reboot
 adb wait-for-device
 for i in $(seq 1 90); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ] && break; sleep 2; done
 adb reverse tcp:3055 tcp:3055
+adb reverse tcp:54321 tcp:54321  # test media (signed URLs point at the mock on 127.0.0.1)
 sleep 30; shot 05-after-reboot
 focused > "$OUT/focus-after-reboot.txt"
 check "frame comes back after reboot" "grep -q $PKG $OUT/focus-after-reboot.txt"
