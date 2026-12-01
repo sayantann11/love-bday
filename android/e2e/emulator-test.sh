@@ -72,11 +72,8 @@ adb logcat -d -v time > "$OUT/logcat.txt" 2>/dev/null || true
 check "no app crash in logcat" "! grep -q 'FATAL EXCEPTION' $OUT/logcat.txt"
 curl -s http://127.0.0.1:54321/mock/stats > "$OUT/mock-stats.json" || true
 
-# This environment can't always download artifacts, so print a small contact sheet into the log too.
-if command -v montage >/dev/null; then
-  montage "$OUT"/0*.png "$OUT"/demo-*.png -tile 6x -geometry 240x533+2+2 -quality 70 "$OUT/sheet.jpg" 2>/dev/null &&
-    { echo "SHEET-BEGIN"; base64 -w0 "$OUT/sheet.jpg"; echo; echo "SHEET-END"; }
-fi
+# Print a small contact sheet into the log as well (artifacts aren't always downloadable).
+(cd web && node e2e/contact-sheet.mjs "../$OUT") || true
 
 echo; cat "$OUT/results.txt"
 exit $FAIL
