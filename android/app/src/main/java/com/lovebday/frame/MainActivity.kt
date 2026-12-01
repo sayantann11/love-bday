@@ -167,9 +167,10 @@ class MainActivity : Activity() {
         extras.getString("pin")?.trim()?.takeIf { it.length >= 4 }?.let {
             prefs.exitPin = it; changed = true
         }
-        // https only, except the emulator test server (10.0.2.2) in debug builds.
+        // https only, except the emulator test server in debug builds.
         extras.getString("url")?.trim()?.takeIf {
-            it.startsWith("https://") || (BuildConfig.DEBUG && it.startsWith("http://10.0.2.2:"))
+            it.startsWith("https://") ||
+                (BuildConfig.DEBUG && (it.startsWith("http://10.0.2.2:") || it.startsWith("http://localhost:")))
         }?.let {
             prefs.frameUrl = it; changed = true
         }

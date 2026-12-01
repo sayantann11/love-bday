@@ -6,7 +6,7 @@ OUT=android/e2e/out
 APK=android/app/build/outputs/apk/debug/app-debug.apk
 PKG=com.lovebday.frame
 TOKEN=test-token-abcdefghijklmnopqrstuvwxyz
-BASE=http://10.0.2.2:3055/frame
+BASE=http://localhost:3055/frame  # adb reverse → the host; localhost is a secure origin (camera)
 FAIL=0
 mkdir -p "$OUT"
 
@@ -16,6 +16,7 @@ focused() { adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp" | hea
 open_url() { adb shell am start -n "$PKG/.MainActivity" --es url "'$1'" >/dev/null; }
 
 adb wait-for-device
+adb reverse tcp:3055 tcp:3055
 adb shell getprop ro.build.version.release
 adb logcat -c
 
@@ -53,13 +54,16 @@ for d in apps surprise gift letters advent wishes quiz game scratch timeline que
   open_url "$BASE?demo=$d"
   sleep 9; shot "demo-$d"
 done
+adb shell dumpsys package $PKG | grep "android.permission.CAMERA" | head -3
 check "camera allowed for the selfie screen" "adb shell dumpsys package $PKG | grep -q 'android.permission.CAMERA: granted=true'"
+adb logcat -d | grep -iE "chromium.*(Uncaught|console)" | tail -20 || true
 
 
 echo "== reboot"
 adb reboot
 adb wait-for-device
 for i in $(seq 1 90); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ] && break; sleep 2; done
+adb reverse tcp:3055 tcp:3055
 sleep 30; shot 05-after-reboot
 focused > "$OUT/focus-after-reboot.txt"
 check "frame comes back after reboot" "grep -q $PKG $OUT/focus-after-reboot.txt"
@@ -67,6 +71,12 @@ check "frame comes back after reboot" "grep -q $PKG $OUT/focus-after-reboot.txt"
 adb logcat -d -v time > "$OUT/logcat.txt" 2>/dev/null || true
 check "no app crash in logcat" "! grep -q 'FATAL EXCEPTION' $OUT/logcat.txt"
 curl -s http://127.0.0.1:54321/mock/stats > "$OUT/mock-stats.json" || true
+
+# This environment can't always download artifacts, so print a small contact sheet into the log too.
+if command -v montage >/dev/null; then
+  montage "$OUT"/0*.png "$OUT"/demo-*.png -tile 6x -geometry 240x533+2+2 -quality 70 "$OUT/sheet.jpg" 2>/dev/null &&
+    { echo "SHEET-BEGIN"; base64 -w0 "$OUT/sheet.jpg"; echo; echo "SHEET-END"; }
+fi
 
 echo; cat "$OUT/results.txt"
 exit $FAIL

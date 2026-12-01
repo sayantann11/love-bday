@@ -4,5 +4,7 @@
     <!-- The Android emulator's address for the host computer, used only by the CI emulator test. -->
     <domain-config cleartextTrafficPermitted="true">
         <domain includeSubdomains="false">10.0.2.2</domain>
+        <!-- Via `adb reverse`: localhost counts as a secure origin, so the camera works in the test. -->
+        <domain includeSubdomains="false">localhost</domain>
     </domain-config>
 </network-security-config>
