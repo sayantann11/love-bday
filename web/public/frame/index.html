@@ -22,18 +22,22 @@
     <div id="caption" class="serif"></div>
     <div id="clock">--:--</div>
     <div id="date"></div>
+    <div id="weather"></div>
     <div id="bday" class="serif"></div>
     <div id="countdown"></div>
   </div>
   <div id="birthday-banner" class="serif" hidden></div>
   <canvas id="confetti"></canvas>
   <button id="letters" class="round" aria-label="Messages" hidden>&#9993;</button>
+  <button id="apps-btn" class="round" aria-label="Tulika OS" hidden><span>&#10024;</span><i class="dot" hidden></i></button>
+  <button id="gift-btn" class="round" aria-label="Your gift" hidden>&#127873;</button>
+  <button id="song-btn" class="round" aria-label="Stop the song" hidden>&#9835;</button>
   <button id="tou" class="round" aria-label="Thinking of you">
     <svg class="ring" viewBox="0 0 76 76"><circle cx="38" cy="38" r="36"></circle></svg>
     <svg class="heart" viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
   </button>
   <button id="offline" hidden>Offline &middot; tap to connect Wi-Fi</button>
-  <div id="night" hidden><div class="night-clock"></div><div class="night-text serif"></div></div>
+  <div id="night" hidden><div class="night-moon"></div><div class="night-clock"></div><div class="night-text serif"></div></div>
   <div id="heart-screen" hidden>
     <button id="heart-btn" aria-label="Open message">
       <svg viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
@@ -44,15 +48,18 @@
     <div class="msg-date"></div>
     <div class="msg-body serif"><div></div></div>
     <div class="msg-audio" hidden><button id="audio-btn">&#9654; Play voice note</button></div>
+    <div id="reactions" class="msg-reactions" hidden></div>
     <div class="msg-nav">
       <button id="msg-prev" aria-label="Older">&#8249;</button>
       <button id="msg-close">Close &#10084;</button>
       <button id="msg-next" aria-label="Newer">&#8250;</button>
     </div>
   </div>
+  <div id="layer"></div>
   <div id="toast"></div>
   <div id="pair" hidden><div><h1 class="serif">Our Little Window</h1><p id="pair-text"></p></div></div>
 </div>
 <script src="/frame/frame.js"></script>
+<script src="/frame/frame-extras.js"></script>
 </body>
 </html>

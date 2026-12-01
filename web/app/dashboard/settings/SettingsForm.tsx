@@ -1,19 +1,49 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { saveSettings, type SettingsState } from "../actions";
 import type { Settings } from "@/lib/settings";
+import { uploadDirect } from "@/components/upload";
 
 const FEATURES: { key: keyof Settings["features"]; label: string }[] = [
-  { key: "birthday_mode", label: "Birthday mode (confetti on her birthday)" },
+  { key: "birthday_mode", label: "Birthday mode (banner and confetti on her birthday)" },
+  { key: "surprise", label: "Midnight birthday surprise (countdown, fireworks, reasons)" },
+  { key: "gift", label: "Gift to unwrap on her birthday" },
   { key: "night_mode", label: "Night mode (dim between night hours)" },
   { key: "thinking_of_you", label: "Thinking-of-you heart button" },
   { key: "countdown", label: "Show countdown line" },
+  { key: "hugs", label: "Live hugs/kisses from Telegram" },
+  { key: "reactions", label: "She can react to messages with emoji" },
+  { key: "letters", label: "“Open when…” letters" },
+  { key: "morning_note", label: "Good-morning note" },
+  { key: "on_this_day", label: "“On this day” memories" },
+  { key: "weather", label: "Weather and moon" },
+  { key: "song", label: "Our song" },
+  { key: "quiz", label: "Love quiz" },
+  { key: "game", label: "Catch-the-hearts game" },
+  { key: "scratch", label: "Scratch cards" },
+  { key: "timeline", label: "Our timeline" },
+  { key: "question", label: "Daily question" },
 ];
 
 export default function SettingsForm({ settings: s }: { settings: Settings }) {
   const [state, action, pending] = useActionState<SettingsState, FormData>(saveSettings, {});
+  const [songPath, setSongPath] = useState("");
+  const [songStatus, setSongStatus] = useState("");
+  const [removeSong, setRemoveSong] = useState(false);
   const hhmm = (t: string) => t.slice(0, 5);
+
+  async function onSong(file: File | undefined) {
+    setSongPath("");
+    if (!file) return setSongStatus("");
+    try {
+      setSongStatus("Uploading…");
+      setSongPath(await uploadDirect("audio", file));
+      setSongStatus(`Ready: ${file.name} (press Save)`);
+    } catch (e) {
+      setSongStatus(e instanceof Error ? e.message : "Upload failed");
+    }
+  }
 
   return (
     <form action={action} className="space-y-6">
@@ -28,6 +58,59 @@ export default function SettingsForm({ settings: s }: { settings: Settings }) {
             className="input" />
           <p className="mt-1 text-xs text-stone-500">The frame counts down to this and celebrates on the day.</p>
         </div>
+        <div>
+          <label className="label" htmlFor="sender_name">Your name on the frame</label>
+          <input id="sender_name" name="sender_name" defaultValue={s.sender_name} className="input" />
+          <p className="mt-1 text-xs text-stone-500">Used in “Sayantan sent you a hug”.</p>
+        </div>
+        <div>
+          <label className="label" htmlFor="weather_city">Her city (weather)</label>
+          <input id="weather_city" name="weather_city" defaultValue={s.weather_city ?? ""} placeholder="Bengaluru"
+            className="input" />
+          <p className="mt-1 text-xs text-stone-500">Leave empty to hide the weather.</p>
+        </div>
+      </section>
+
+      <section className="card space-y-4">
+        <span className="label">Our song</span>
+        {s.song_path && !removeSong && (
+          <p className="text-sm">
+            Current: {s.song_title || "uploaded song"}{" "}
+            <button type="button" className="btn ml-2" onClick={() => setRemoveSong(true)}>Remove</button>
+          </p>
+        )}
+        <input type="hidden" name="song_remove" value={removeSong && !songPath ? "1" : ""} />
+        <input type="file" accept="audio/*" onChange={(e) => onSong(e.target.files?.[0])} className="text-sm" />
+        <input type="hidden" name="song_path" value={songPath} />
+        {songStatus && <p className="text-xs text-stone-500">{songStatus}</p>}
+        <div className="grid gap-4 sm:grid-cols-3">
+          <div>
+            <label className="label" htmlFor="song_title">Song name</label>
+            <input id="song_title" name="song_title" defaultValue={s.song_title ?? ""} placeholder="Tum Hi Ho"
+              className="input" />
+          </div>
+          <div>
+            <label className="label" htmlFor="song_mode">Plays</label>
+            <select id="song_mode" name="song_mode" defaultValue={s.song_mode} className="input">
+              <option value="birthday">On her birthday only</option>
+              <option value="daily">Every day at a set time</option>
+              <option value="off">Never</option>
+            </select>
+          </div>
+          <div>
+            <label className="label" htmlFor="song_time">Time (IST)</label>
+            <input id="song_time" name="song_time" type="time" defaultValue={hhmm(s.song_time)} className="input" />
+          </div>
+        </div>
+        <p className="text-xs text-stone-500">
+          On her birthday it also plays right after the midnight surprise. She can tap ♪ to stop it.
+        </p>
+      </section>
+
+      <section className="card">
+        <label className="label" htmlFor="quiz_reward">Love-quiz reward (shown when she gets every answer right)</label>
+        <textarea id="quiz_reward" name="quiz_reward" rows={2} defaultValue={s.quiz_reward ?? ""} className="input"
+          placeholder="You know me best. Claim one forehead kiss, redeemable anytime 💋" />
       </section>
 
       <section className="card grid gap-4 sm:grid-cols-2">
@@ -76,8 +159,8 @@ export default function SettingsForm({ settings: s }: { settings: Settings }) {
         </div>
       </section>
 
-      <section className="card space-y-2">
-        <span className="label">Features</span>
+      <section className="card grid gap-2 sm:grid-cols-2">
+        <span className="label sm:col-span-2">Features</span>
         {FEATURES.map((f) => (
           <label key={f.key} className="flex items-center gap-2 text-sm">
             <input type="checkbox" name={`f_${f.key}`} defaultChecked={s.features?.[f.key] ?? true} />
@@ -88,7 +171,7 @@ export default function SettingsForm({ settings: s }: { settings: Settings }) {
 
       {state.error && <p className="text-sm text-red-700">{state.error}</p>}
       {state.ok && <p className="text-sm text-green-700">Saved. The frame picks this up within a few seconds.</p>}
-      <button className="btn-primary" disabled={pending}>{pending ? "Saving…" : "Save settings"}</button>
+      <button className="btn-primary" disabled={pending || songStatus === "Uploading…"}>{pending ? "Saving…" : "Save settings"}</button>
     </form>
   );
 }

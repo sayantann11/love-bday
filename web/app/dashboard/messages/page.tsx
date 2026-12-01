@@ -13,7 +13,7 @@ function status(m: { send_at: string; opened_at: string | null }) {
 export default async function MessagesPage() {
   const { data: messages, error } = await adminDb()
     .from("messages")
-    .select("id, body, audio_path, send_at, opened_at, source, created_at")
+    .select("id, body, audio_path, send_at, opened_at, source, created_at, reaction")
     .order("send_at", { ascending: false })
     .limit(100);
   if (error) throw new Error(error.message);
@@ -29,7 +29,10 @@ export default async function MessagesPage() {
           return (
             <li key={m.id} className="card space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span className={`rounded-full px-2 py-0.5 ${s.cls}`}>{s.text}</span>
+                <span className={`rounded-full px-2 py-0.5 ${s.cls}`}>
+                  {s.text}
+                  {m.reaction ? ` · she reacted ${m.reaction}` : ""}
+                </span>
                 <span className="text-stone-400">
                   {formatIst(m.send_at)} · {m.source}
                 </span>

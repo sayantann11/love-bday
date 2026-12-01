@@ -34,6 +34,17 @@ const HELP = [
   "/schedule 2026-12-16 00:00 Your text: send later (IST)",
   "/countdown 2026-12-24 Goa trip: set the countdown line",
   "/countdown off: hide it",
+  "",
+  "Live on the frame:",
+  "/hug, /kiss, /miss (optional words after): hearts rain on her screen",
+  "",
+  "Add to her surprises:",
+  "/note Good morning sunshine: a good-morning note (one per day, 7 am)",
+  "/reason Your laugh: one of the birthday reasons",
+  "/letter Open when you miss me | the letter text",
+  "/quiz Where was our first date? | Cafe X | Mall | Beach  (first answer is right)",
+  "/ask What made you smile today?: a daily question; her answer comes here",
+  "/secret text: a note she unlocks in the hearts game",
 ].join("\n");
 
 function secretOk(request: Request): boolean {
@@ -136,6 +147,22 @@ async function command(text: string): Promise<string> {
       return countdown(args);
     case "/schedule":
       return schedule(args);
+    case "/hug":
+    case "/kiss":
+    case "/miss":
+      return live(cmd.slice(1) as "hug" | "kiss" | "miss", args);
+    case "/note":
+      return addNote("morning", args, "/note Good morning, sunshine ☀");
+    case "/reason":
+      return addNote("reason", args, "/reason The way you laugh at your own jokes");
+    case "/secret":
+      return addNote("secret", args, "/secret You're my favourite notification");
+    case "/ask":
+      return addNote("question", args, "/ask What made you smile today?");
+    case "/letter":
+      return letter(args);
+    case "/quiz":
+      return quiz(args);
     default:
       return `Unknown command ${cmd}.\n\n${HELP}`;
   }
@@ -206,6 +233,61 @@ async function schedule(args: string): Promise<string> {
   if (when.getTime() < Date.now()) return "That time is in the past. Just send the text to deliver it now.";
   await insertMessage({ body: m[3].trim().slice(0, 4000), sendAt: when, source: "telegram" });
   return `⏰ Scheduled for ${formatIst(when.toISOString())}.`;
+}
+
+async function live(kind: "hug" | "kiss" | "miss", note: string): Promise<string> {
+  const { error } = await adminDb().from("live_events").insert({ kind, note: note.slice(0, 120) || null });
+  if (error) throw new Error(error.message);
+  const icon = kind === "hug" ? "🤗" : kind === "kiss" ? "😘" : "🥺";
+  return `${icon} Sent! It lands on her screen within ~10 seconds.`;
+}
+
+async function nextOrder(kind: string): Promise<number> {
+  const { data } = await adminDb()
+    .from("notes")
+    .select("sort_order")
+    .eq("kind", kind)
+    .order("sort_order", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  return (data?.sort_order ?? 0) + 10;
+}
+
+async function addNote(kind: "morning" | "reason" | "secret" | "question", text: string, example: string): Promise<string> {
+  if (!text) return `Usage: ${example}`;
+  const db = adminDb();
+  const row = kind === "question" ? { kind, title: text.slice(0, 200), body: "" } : { kind, body: text.slice(0, 1000) };
+  const { error } = await db.from("notes").insert({ ...row, sort_order: await nextOrder(kind) });
+  if (error) throw new Error(error.message);
+  const { count } = await db.from("notes").select("id", { count: "exact", head: true }).eq("kind", kind);
+  const label = { morning: "good-morning note", reason: "birthday reason", secret: "secret note", question: "daily question" }[kind];
+  return `✅ Added ${label} #${count ?? "?"}.`;
+}
+
+async function letter(args: string): Promise<string> {
+  const [title, ...rest] = args.split("|");
+  const body = rest.join("|").trim();
+  if (!title?.trim() || !body) return "Usage: /letter Open when you miss me | the letter text";
+  const { error } = await adminDb()
+    .from("notes")
+    .insert({ kind: "letter", title: title.trim().slice(0, 80), body: body.slice(0, 4000), sort_order: await nextOrder("letter") });
+  if (error) throw new Error(error.message);
+  return `💌 Letter “${title.trim()}” sealed and waiting on the frame.`;
+}
+
+async function quiz(args: string): Promise<string> {
+  const parts = args.split("|").map((p) => p.trim()).filter(Boolean);
+  if (parts.length < 3) return "Usage: /quiz Where was our first date? | Cafe X | Mall | Beach  (first answer is the right one)";
+  const [question, right, ...wrong] = parts;
+  const { error } = await adminDb().from("notes").insert({
+    kind: "quiz",
+    title: question.slice(0, 200),
+    body: right.slice(0, 100),
+    options: [right, ...wrong].slice(0, 4).map((o) => o.slice(0, 100)),
+    sort_order: await nextOrder("quiz"),
+  });
+  if (error) throw new Error(error.message);
+  return `🧠 Quiz question added: “${question}”`;
 }
 
 function short(body: string): string {
