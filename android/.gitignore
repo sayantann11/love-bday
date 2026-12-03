@@ -6,3 +6,5 @@ local.properties
 .idea/
 *.iml
 captures/
+# The app's fixed signing key (not secret, see app/build.gradle.kts)
+!signing/tulika-os.jks
