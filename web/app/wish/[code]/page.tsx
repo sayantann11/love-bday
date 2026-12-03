@@ -16,8 +16,9 @@ export default async function WishPage({ params }: { params: Promise<{ code: str
             <div className="text-4xl">🎂</div>
             <h1 className="mt-2 font-serif text-3xl text-rose-ink">A birthday wish for {gate.name}</h1>
             <p className="mt-3 text-sm text-stone-600">
-              {gate.sender} is making {gate.name} a little photo frame for her birthday. On the day, it will show
-              every wish left here, one after another. It&apos;s a surprise, so please don&apos;t tell her ❤
+              {gate.name}&apos;s birthday is coming up, and her friends and family are collecting wishes for her. On the
+              day, every wish left here will be shown to her, one after another. It&apos;s a surprise, so please don&apos;t
+              tell her ❤
             </p>
           </div>
           <WishForm code={code} name={gate.name} />

@@ -408,3 +408,9 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 @keyframes flash { from { opacity: 1; } to { opacity: 0; } }
 .selfie-row .pill { margin: 16px 6px 0; }
 .selfie-note { margin-top: 14px; font-size: 15px; color: #f7c6d2; min-height: 20px; }
+
+/* ---------- drone show ---------- */
+.xscreen.dronescreen { background: #010207; }
+.drone-canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: block; }
+.drone-holder { position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: 2; background: #010207; opacity: 1; -webkit-transition: opacity 1.5s ease; transition: opacity 1.5s ease; }
+.drone-holder.out { opacity: 0; pointer-events: none; }

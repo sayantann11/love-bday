@@ -7,7 +7,8 @@
 //   then open http://localhost:3055/frame#token=test-token-abcdefghijklmnopqrstuvwxyz
 //
 // Extra endpoints: GET /mock/hug?kind=hug|kiss|miss, GET /mock/stats (everything the frame wrote).
-// Env: BDAY=YYYY-MM-DD, NIGHT_START/NIGHT_END=HH:MM:SS, BIRTHDAY_TODAY=1 (sets BDAY to today).
+// Env: BDAY=YYYY-MM-DD, NIGHT_START/NIGHT_END=HH:MM:SS, BIRTHDAY_TODAY=1 (sets BDAY to today),
+// DRONE_PHOTO=/path/to/photo (enables the drone show; no photo is kept in the repo).
 import http from "node:http";
 import fs from "node:fs";
 import os from "node:os";
@@ -71,7 +72,7 @@ const S = {
     display_name: "Ishu", birthday_date: bday, countdown_label: "Goa trip", countdown_date: "2026-12-24", slideshow_seconds: 4,
     night_start: process.env.NIGHT_START || "23:00:00", night_end: process.env.NIGHT_END || "07:00:00", orientation: "portrait",
     image_max_width: 1080, image_max_height: 1920,
-    features: { birthday_mode: true, night_mode: true, thinking_of_you: true, countdown: true },
+    features: { birthday_mode: true, night_mode: true, thinking_of_you: true, countdown: true, drone: true },
     sender_name: "Sayantan", surprise_audio_path: "audio/v.wav", song_path: "audio/v.wav", song_title: "Tum Hi Ho",
     song_mode: "birthday", song_time: "20:00:00", weather_city: "Bengaluru", weather_lat: null, weather_lon: null,
     quiz_reward: "One forehead kiss, redeemable anytime 💋", wishes_open: true, app_only: !!process.env.APP_ONLY, wish_code: "0123456789abcdef0123", updated_at: "x",
@@ -84,6 +85,9 @@ const S = {
   ],
   messages: [{ id: "11111111-1111-1111-1111-111111111111", body: "I love you more than chai ☕", audio_path: null, image_path: null, send_at: new Date(Date.now() - 3600e3).toISOString(), opened_at: new Date().toISOString(), reaction: null }],
   notes: [], events: [], answers: [], patches: [], posts: [], selfies: [], uploads: [],
+  drone: process.env.DRONE_PHOTO
+    ? { photo: `data:image/${path.extname(process.env.DRONE_PHOTO).slice(1).replace("jpg", "jpeg")};base64,${fs.readFileSync(process.env.DRONE_PHOTO).toString("base64")}`, name: "ISHU", updated_at: "2026-12-03T00:00:00Z" }
+    : { photo: null, name: "ISHU", updated_at: "2026-12-03T00:00:00Z" },
   wishes: [
     { id: "w1", name: "Priya (college)", body: "Happy birthday, Ishu! 🎉 Wishing you a year as bright as your smile.", image_path: "wishes/b.jpg", audio_path: null, hidden: false, created_at: "2026-12-01T10:00:00Z" },
     { id: "w2", name: "Mum", body: "Happy birthday beta ❤ We love you so much.", image_path: null, audio_path: "wishes/audio/v.wav", hidden: false, created_at: "2026-12-02T10:00:00Z" },
@@ -132,6 +136,8 @@ http.createServer(async (req, res) => {
   if (p === "/rest/v1/devices") return json(res, []);
   if (p === "/rest/v1/settings" && req.method === "GET") return json(res, S.settings);
   if (p === "/rest/v1/photos") return json(res, S.photos);
+  if (p === "/rest/v1/drone_show" && req.method === "GET") return json(res, { ...S.drone, has_photo: !!S.drone.photo });
+  if (p === "/rest/v1/drone_show") { S.drone = { ...S.drone, ...JSON.parse(body) }; return json(res, null, 201); }
   if (p === "/rest/v1/live_events") return json(res, S.events);
   if (p === "/rest/v1/wishes" && req.method === "HEAD") { res.writeHead(200, { "content-range": `*/${S.wishes.length}` }); return res.end(); }
   if (p === "/rest/v1/wishes" && req.method === "GET") return json(res, u.searchParams.get("hidden") === "eq.false" ? S.wishes.filter((w) => !w.hidden) : S.wishes);

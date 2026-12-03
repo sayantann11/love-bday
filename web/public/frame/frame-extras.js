@@ -1,7 +1,7 @@
 /* Tulika OS extras for the frame: birthday surprise, gift, live hugs, letters, morning note,
  * weather and moon, our song, love quiz, catch-the-hearts, scratch cards, timeline, daily question.
  * Plain ES2017 like frame.js. Talks to frame.js only through window.FrameCore.
- * Demo any of it with /frame?demo=surprise|gift|hug|morning|apps (demos never mark anything opened).
+ * Demo any of it with /frame?demo=drone|surprise|gift|hug|morning|apps (demos never mark anything opened).
  */
 (function () {
   "use strict";
@@ -140,6 +140,57 @@
     return function () { stopped = true; };
   }
 
+  // ---------------------------------------------------------- drone show ---
+  // Her face drawn by drones over a night skyline (drone-show.js). The photo is fetched once and kept
+  // in localStorage, so the show works offline at midnight.
+  var droneCache = store.json("frame.drone", null), droneLoading = false;
+  function droneReady() {
+    var info = extras().drone;
+    return !!(window.DroneShow && C.feature("drone") && info && droneCache && droneCache.photo);
+  }
+  function refreshDrone() {
+    var info = extras().drone;
+    if (!info) { if (droneCache) { droneCache = null; store.set("frame.drone", ""); } return; }
+    if (droneLoading || (droneCache && droneCache.v === info.v && droneCache.photo)) return;
+    droneLoading = true;
+    C.api("/api/frame/drone").then(function (r) { return r.json(); }).then(function (d) {
+      droneLoading = false;
+      if (!d || !d.photo) return;
+      droneCache = { v: d.v, photo: d.photo, name: d.name || "" };
+      store.set("frame.drone", JSON.stringify(droneCache));
+    }, function () { droneLoading = false; });
+  }
+
+  // Plays the show into `holder`. Loops for a standalone view, or ends after the portrait is held
+  // (onEnd) when it opens the birthday. Returns the show controller.
+  function mountDrone(holder, opts) {
+    var canvas = el("canvas", "drone-canvas");
+    holder.appendChild(canvas);
+    return window.DroneShow.create(canvas, {
+      photo: droneCache.photo,
+      name: droneCache.name,
+      sound: true,
+      loop: !!opts.loop,
+      endAt: opts.endAt || null,
+      onEnd: opts.onEnd
+    });
+  }
+
+  function openDrone(tries) {
+    if (!droneReady() && extras().drone && (tries || 0) < 10) { refreshDrone(); setTimeout(function () { openDrone((tries || 0) + 1); }, 1500); return; }
+    if (!droneReady()) { C.toast(extras().drone ? "The drone show is still loading…" : "Add a drone-show photo on the dashboard's Birthday page first"); refreshDrone(); return; }
+    stopSong();
+    var node = el("div", "xscreen dronescreen");
+    var close = el("button", "xclose", "×");
+    close.setAttribute("aria-label", "Close");
+    node.appendChild(close);
+    var show = mountDrone(node, { loop: true });
+    on(close, "click", function (e) { e.stopPropagation(); closeScreen(); });
+    on(node, "click", function () { show.setSound(true); show.reveal(); });
+    openScreen(node, function () { show.stop(); });
+    C.setBrightness(1);
+  }
+
   // ---------------------------------------------------- birthday surprise ---
   var surpriseRunning = false;
   function surpriseKey() {
@@ -183,6 +234,7 @@
       fwOn = false;
       stopFw();
       if (audio) { try { audio.pause(); } catch (e) { /* ignore */ } }
+      if (droneShow) { droneShow.stop(); droneShow = null; }
       surpriseRunning = false;
       C.confetti(6000);
     });
@@ -199,7 +251,7 @@
         var left;
         if (target) left = Math.ceil((target - Date.now()) / 1000);
         else { var sec = istSecondOfDay(C.now()); left = sec > 80000 ? 86400 - sec : 0; }
-        if (left <= 0) { celebrate(); return; }
+        if (left <= 0) { opening(); return; }
         var n = el("div", "count serif", String(Math.min(left, 10)));
         setStage(n);
         vibrate(30);
@@ -210,7 +262,30 @@
       later(function () { remove(hint); }, 10500);
     }
 
-    // 2. Fireworks, the wish, and his voice note.
+    // 2. The drone show: her face in drones, held for about 11 s, then on to the fireworks.
+    var droneShow = null;
+    function opening() {
+      if (!droneReady()) { celebrate(); return; }
+      var holder = el("div", "drone-holder");
+      node.appendChild(holder);
+      var done = false;
+      function end() {
+        if (done || finished) return;
+        done = true;
+        holder.classList.add("out");
+        celebrate();
+        later(function () { if (droneShow) droneShow.stop(); droneShow = null; remove(holder); }, 1600);
+      }
+      droneShow = mountDrone(holder, { endAt: 19.3, onEnd: end });
+      vibrate([80, 60, 80]);
+      // First tap jumps to the reveal, the next one moves on.
+      skip = function () {
+        if (droneShow && droneShow.time() < 4.8) { droneShow.reveal(); later(function () { skip = end; }, 1500); }
+        else end();
+      };
+    }
+
+    // 3. Fireworks, the wish, and his voice note.
     function celebrate() {
       fwOn = true;
       stopFw = fireworks(canvas, function () { return fwOn; });
@@ -237,7 +312,7 @@
       later(function () { skip = next; }, 5000);
     }
 
-    // 3. The reasons, one per photo.
+    // 4. The reasons, one per photo.
     function reasons() {
       var list = (x.reasons || []).slice();
       if (!list.length) { finale(); return; }
@@ -270,7 +345,7 @@
       skip = function () { clearTimers(); show(); };
     }
 
-    // 4. Finale, then the song and the gift.
+    // 5. Finale, then the song, the gift and the wishes from friends and family.
     function finale() {
       skip = null;
       var f = el("div", "wish");
@@ -278,18 +353,19 @@
       f.appendChild(el("div", "wish-sub", "Happy birthday, my love ❤ — " + sender()));
       setStage(f);
       C.confetti(7000);
-      later(function () {
-        fwOn = false;
-        var gift = x.gift;
-        var wantGift = C.feature("gift") && gift && (opts.demo || !isOpened(gift));
-        closeScreen();
-        maybeSongAfterSurprise();
-        if (wantGift) setTimeout(function () { openGift({ demo: opts.demo }); }, 900);
-      }, 9000);
-      skip = function () { clearTimers(); fwOn = false; closeScreen(); maybeSongAfterSurprise(); if (C.feature("gift") && x.gift && !isOpened(x.gift)) setTimeout(function () { openGift({ demo: opts.demo }); }, 600); };
+      later(function () { fwOn = false; afterSurprise(); }, 9000);
+      skip = function () { clearTimers(); fwOn = false; afterSurprise(); };
+    }
+    function afterSurprise() {
+      var gift = x.gift;
+      var wantGift = C.feature("gift") && gift && (opts.demo || !isOpened(gift));
+      closeScreen();
+      maybeSongAfterSurprise();
+      if (wantGift) setTimeout(function () { openGift({ demo: opts.demo }); }, 900);
+      if (!opts.demo) wishesAfterSurprise();
     }
 
-    if (opts.countdown) countdown(); else celebrate();
+    if (opts.countdown) countdown(); else opening();
   }
 
   // ------------------------------------------------------------------ gift ---
@@ -531,6 +607,7 @@
     if (C.feature("wishes") && b && b.isToday && (x.wishes || []).length) list.push({ icon: "💝", label: "Wishes", badge: store.get(wishesKey()) !== "1", run: function () { openWishes({}); } });
     if (adventVisible()) list.push({ icon: "🚪", label: "Birthday week", badge: adventBadge(), run: openAdvent });
     if (canSelfie()) list.push({ icon: "📸", label: "Selfie", run: openSelfie });
+    if (b && b.isToday && droneReady()) list.push({ icon: "🛸", label: "Drone show", run: function () { closeScreen(); openDrone(); } });
     if (C.feature("surprise") && b && b.isToday && (x.reasons || []).length) list.push({ icon: "🎆", label: "Replay", run: function () { closeScreen(); startSurprise({ countdown: false, demo: true }); } });
     if (window.FrameNative && window.FrameNative.openWifiSettings) list.push({ icon: "📶", label: "Wi-Fi", run: function () { closeScreen(); window.FrameNative.openWifiSettings(); } });
     return list;
@@ -981,6 +1058,17 @@
     if (store.get(wishesKey()) === "1") return;
     openWishes({});
   }
+  // Right after the midnight surprise (and the gift and song), play the wishes too.
+  function wishesAfterSurprise() {
+    var tries = 0;
+    var iv = setInterval(function () {
+      tries++;
+      if (tries > 300 || wishesPlaying || store.get(wishesKey()) === "1") { clearInterval(iv); return; }
+      if (screen || song || surpriseRunning || C.messageOpen()) return;
+      clearInterval(iv);
+      if ((extras().wishes || []).length && C.feature("wishes") && isBirthday()) openWishes({});
+    }, 2000);
+  }
   function openWishes(opts) {
     var list = extras().wishes || [];
     if (!list.length) { if (opts.demo) C.toast("No wishes yet. Share the link from the dashboard's Wishes page."); return; }
@@ -1260,6 +1348,7 @@
 
   // -------------------------------------------------------------- wiring ---
   C.on("state", function () {
+    refreshDrone();
     renderBedtime();
     checkEvents();
     renderWeather();
@@ -1283,12 +1372,13 @@
   });
 
   // First paint with whatever state frame.js already has (from cache or the first poll).
-  if (C.state()) { renderWeather(); updateGiftButton(); updateAppsButton(); checkEvents(); renderBedtime(); }
+  if (C.state()) { refreshDrone(); renderWeather(); updateGiftButton(); updateAppsButton(); checkEvents(); renderBedtime(); }
   renderMoon();
 
   if (demo) {
     setTimeout(function () {
-      if (demo === "surprise") startSurprise({ countdown: true, demo: true });
+      if (demo === "drone") openDrone();
+      else if (demo === "surprise") startSurprise({ countdown: true, demo: true });
       else if (demo === "gift") openGift({ demo: true });
       else if (demo === "hug") playHug("hug", "demo");
       else if (demo === "kiss") playHug("kiss", "");

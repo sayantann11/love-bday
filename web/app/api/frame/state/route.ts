@@ -20,7 +20,7 @@ export async function GET(request: Request) {
   const db = adminDb();
   const now = new Date();
 
-  const [settings, photosRes, messagesRes, notesRes, eventsRes, wishesRes] = await Promise.all([
+  const [settings, photosRes, messagesRes, notesRes, eventsRes, wishesRes, droneRes] = await Promise.all([
     getSettings(),
     db
       .from("photos")
@@ -50,6 +50,8 @@ export async function GET(request: Request) {
       .eq("hidden", false)
       .order("created_at", { ascending: true })
       .limit(WISH_LIMIT),
+    // Only whether a drone photo exists and its version; the frame fetches the photo itself once.
+    db.from("drone_show").select("name, updated_at, has_photo").eq("id", 1).maybeSingle(),
   ]);
   if (photosRes.error) throw photosRes.error;
   if (messagesRes.error) throw messagesRes.error;
@@ -57,6 +59,8 @@ export async function GET(request: Request) {
   if (eventsRes.error) throw eventsRes.error;
   // Tolerate a missing wishes table during a deploy that runs ahead of the migration.
   const wishes = wishesRes.error ? [] : wishesRes.data;
+  const droneRow = droneRes.error ? null : droneRes.data;
+  const drone = droneRow?.has_photo ? { name: droneRow.name, v: droneRow.updated_at } : null;
 
   const photos = photosRes.data;
   const messages = messagesRes.data;
@@ -163,6 +167,7 @@ export async function GET(request: Request) {
           image_url: url(w.image_path),
           audio_url: url(w.audio_path),
         })),
+        drone,
       },
       events: eventsRes.data,
       weather,

@@ -7,6 +7,7 @@ import { uploadDirect } from "@/components/upload";
 
 const FEATURES: { key: keyof Settings["features"]; label: string }[] = [
   { key: "birthday_mode", label: "Birthday mode (banner and confetti on her birthday)" },
+  { key: "drone", label: "Drone-show portrait that opens her birthday" },
   { key: "surprise", label: "Midnight birthday surprise (countdown, fireworks, reasons)" },
   { key: "gift", label: "Gift to unwrap on her birthday" },
   { key: "night_mode", label: "Night mode (dim between night hours)" },

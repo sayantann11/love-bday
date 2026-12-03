@@ -45,3 +45,17 @@ After deploying, press **Reconnect Telegram** in Settings once so the new comman
 ## Testing without the real site
 
 `web/e2e/mock-supabase.mjs` is a stand-in backend with sample data (see the comment at its top). The **Android emulator test** GitHub Action builds the app, installs it on an Android 12 emulator as device owner, pairs it with that mock, and checks kiosk mode, every feature screen and a reboot. Its screenshots are in the run's `emulator-screenshots` artifact.
+
+## Drone-show portrait (opens her birthday)
+
+At midnight on her birthday, right after the 10…1 countdown, thousands of tiny drones rise from behind a
+city skyline, swirl into a turning globe, then form her face with her name written in drones underneath
+and fireworks (with sound) around it. After about 11 seconds of holding the portrait it fades into the
+usual fireworks, voice note, reasons, gift, and then the wishes from friends and family.
+
+- Set it up on **Dashboard → Birthday → Drone-show portrait**: upload a head-and-shoulders photo (a
+  cut-out with a transparent background works best) and the name to write (default `ISHU`).
+- The photo is kept in the private `drone_show` table, never in this public repo, and cached on the frame.
+- Preview with `/frame?demo=drone`. On her birthday it's also in the ✨ menu as "Drone show".
+- Tap once to jump to the reveal; tap again to move on. Feature flag: `drone`.
+- Code: `web/public/frame/drone-show.js` (plain canvas, no libraries).

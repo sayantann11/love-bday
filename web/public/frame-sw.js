@@ -3,7 +3,7 @@
  * signed URL for the same photo is served from cache instead of re-downloaded. */
 var SHELL = "frame-shell-v1";
 var MEDIA = "frame-media-v1";
-var SHELL_URLS = ["/frame", "/frame/frame.css", "/frame/frame.js", "/frame/manifest.webmanifest"];
+var SHELL_URLS = ["/frame", "/frame/frame.css", "/frame/frame.js", "/frame/frame-extras.js", "/frame/drone-show.js", "/frame/manifest.webmanifest"];
 
 self.addEventListener("install", function (event) {
   event.waitUntil(

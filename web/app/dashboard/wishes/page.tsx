@@ -36,8 +36,8 @@ export default async function WishesPage() {
         <span className="label">Share link {settings.wishes_open ? "" : "(closed)"}</span>
         <CopyLink link={link} />
         <p className="text-xs text-stone-500">
-          Suggested message: “I&apos;m making {settings.display_name} a photo frame for her birthday. Could you leave her a
-          wish (a photo or voice note is lovely)? It&apos;s a surprise, please don&apos;t tell her! {link}”
+          Suggested message: “We&apos;re collecting birthday wishes for {settings.display_name}. Could you leave her one (a
+          photo or voice note is lovely)? It&apos;s a surprise, please don&apos;t tell her! {link}”
         </p>
         <div className="flex flex-wrap gap-2">
           <form action={setWishesOpen}>
