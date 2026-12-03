@@ -15,7 +15,9 @@ android/    Kotlin kiosk app (Phase 4)
 - [x] Phase 2: frame page ([how it works & how to test](docs/phase2-frame.md))
 - [x] Phase 3: Telegram bot ([setup](docs/phase3-telegram.md))
 - [x] Phase 4: Android kiosk app ([adb setup guide](docs/android-setup.md))
-- [ ] Phase 5: polish & hardening
+- [x] Phase 5: polish & hardening ([what changed, real-phone test, 48-hour stability check](docs/phase5-polish.md))
+
+What the frame can do, and how to preview each part: [docs/features.md](docs/features.md).
 
 ## Dev
 

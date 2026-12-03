@@ -14,6 +14,11 @@
   var NIGHT_BRIGHTNESS = 0.03;
   var NIGHT_MESSAGE_BRIGHTNESS = 0.25;
   var URL_REUSE_MS = 45 * 60000; // signed URLs live 60 min; reuse ours for 45
+  var POLL_MAX_MS = 60000;        // back off to one try a minute while the server keeps failing
+  var POLL_STUCK_MS = 30000;      // old WebViews without AbortController can leave a fetch hanging
+  var OFFLINE_AFTER = 2;          // network failures in a row before the Wi-Fi banner shows
+  var REFRESH_AFTER_MS = 20 * 3600000; // reload the page once a day (at 04:00) to shed memory
+  var PAGE_LOADED = Date.now();
 
   var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   var DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -26,6 +31,32 @@
     set: function (k, v) { try { window.localStorage.setItem(k, v); } catch (e) { /* full or blocked */ } },
     json: function (k, fallback) { try { var v = store.get(k); return v ? JSON.parse(v) : fallback; } catch (e) { return fallback; } }
   };
+
+  // ------------------------------------------------------------ health ---
+  // A small report sent with every poll, so the dashboard can show how the frame is doing.
+  var health = { errs: 0, err: null, errAt: null, fails: 0, quality: null };
+  function noteError(msg) {
+    health.errs++;
+    health.err = String(msg || "error").slice(0, 180);
+    health.errAt = new Date().toISOString();
+  }
+  window.addEventListener("error", function (e) {
+    // Resource errors (a photo that failed to load) are handled where they happen.
+    if (e && e.message) noteError(e.message + (e.filename ? " @" + String(e.filename).split("/").pop() + ":" + e.lineno : ""));
+  });
+  window.addEventListener("unhandledrejection", function (e) {
+    var r = e && e.reason;
+    noteError("promise: " + (r && r.message ? r.message : String(r)));
+  });
+  function healthHeader() {
+    var h = {
+      up: Math.round((Date.now() - PAGE_LOADED) / 60000),
+      errs: health.errs, err: health.err, errAt: health.errAt, fails: health.fails,
+      out: outbox.length, scr: window.innerWidth + "x" + window.innerHeight + "@" + (window.devicePixelRatio || 1),
+      ph: rawPhotos().length, q: health.quality
+    };
+    try { return encodeURIComponent(JSON.stringify(h)); } catch (e) { return ""; }
+  }
 
   // ------------------------------------------------------------ native ---
   function nativeBridge() { return window.FrameNative; }
@@ -104,6 +135,7 @@
   function api(path, opts) {
     opts = opts || {};
     var headers = { Authorization: "Bearer " + token, "X-App-Version": appVersion() };
+    if (opts.health) headers["X-Frame-Health"] = healthHeader();
     if (opts.json) headers["Content-Type"] = "application/json";
     var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
     var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 15000);
@@ -154,35 +186,47 @@
   }
 
   // --------------------------------------------------------------- poll ---
-  var pollTimer = null, polling = false;
+  var pollTimer = null, polling = false, pollStarted = 0, netFails = 0, serverFails = 0;
   function poll() {
     clearTimeout(pollTimer);
-    if (!token || polling) return;
+    if (!token) return;
+    if (polling && Date.now() - pollStarted < POLL_STUCK_MS) return;
     polling = true;
-    var t0 = Date.now();
-    api("/api/frame/state")
+    var t0 = pollStarted = Date.now(), mine = t0;
+    api("/api/frame/state", { health: true })
       .then(function (res) {
-        if (!res.ok) throw new Error("state " + res.status);
+        if (!res.ok) { var err = new Error("state " + res.status); err.server = true; throw err; }
         return res.json();
       })
       .then(function (s) {
         var t1 = Date.now();
         var serverMs = Date.parse(s.server_time);
         if (!isNaN(serverMs)) serverOffset = serverMs - (t0 + t1) / 2;
+        netFails = serverFails = 0;
         setOnline(true);
         applyState(s);
         store.set("frame.state", JSON.stringify(state));
         return flushOutbox();
       })
       .catch(function (e) {
+        health.fails++;
         if (e && e.unauthorized) showPair("This frame's key was not accepted. Ask Sayantan to pair it again.");
-        else setOnline(false);
+        else if (e && e.server) {
+          // The Wi-Fi is fine but the server had a hiccup: keep showing what we have, quietly.
+          serverFails++;
+          noteError(e.message);
+        } else if (++netFails >= OFFLINE_AFTER) setOnline(false);
       })
       .then(function () {
+        if (pollStarted !== mine) return; // a newer poll took over from this stuck one
         polling = false;
-        pollTimer = setTimeout(poll, online ? POLL_MS : POLL_OFFLINE_MS);
+        var fails = Math.max(serverFails, online ? 0 : netFails);
+        var wait = !fails ? POLL_MS : Math.min(POLL_MAX_MS, POLL_OFFLINE_MS * Math.pow(2, Math.min(fails, 4) - 1));
+        pollTimer = setTimeout(poll, wait);
       });
   }
+  // If a poll never settles (and its timer is lost with it), start a new one.
+  setInterval(function () { if (token && polling && Date.now() - pollStarted > POLL_STUCK_MS) poll(); }, 10000);
 
   function applyState(s) {
     // Reuse still-fresh signed URLs for unchanged photos so the browser cache keeps hitting.
@@ -423,6 +467,15 @@
     $("tou").hidden = !feature("thinking_of_you");
     updateNight(t);
     emit("tick", t);
+    maybeRefresh(t);
+  }
+
+  // A WebView left running for days slowly leaks memory. Once a day, at 04:00 when nothing is open
+  // and the server is reachable, reload the page (the service worker serves it if the network blips).
+  function maybeRefresh(t) {
+    if (t.h !== 4 || t.min > 30 || Date.now() - PAGE_LOADED < REFRESH_AFTER_MS) return;
+    if (!online || messageOpen || holds > 0 || polling) return;
+    window.location.reload();
   }
 
   // ------------------------------------------------------------- night ---
@@ -747,6 +800,8 @@
     enqueue: enqueue,
     setBrightness: setBrightness,
     isNight: function () { return nightOn; },
+    noteError: noteError,
+    setHealth: function (k, v) { health[k] = v; },
     isOnline: function () { return online; },
     messageOpen: function () { return messageOpen; },
     openMessages: function () { if (delivered().length) openMessage(delivered(), 0); },
