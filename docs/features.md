@@ -38,7 +38,7 @@ The ✨ button on the frame opens the Tulika OS app menu with all of these.
 
 ## Previewing
 
-Open the frame with `?demo=` to see a feature without changing anything: `surprise`, `gift`, `hug`, `kiss`, `morning`, `apps`, `letters`, `quiz`, `game`, `scratch`, `timeline`, `question`, `wishes`, `advent`, `selfie`. For example `https://love-bday-nine.vercel.app/frame?demo=surprise` on a paired device.
+Open the frame with `?demo=` to see a feature without changing anything: `surprise`, `gift`, `hug`, `kiss`, `morning`, `apps`, `letters`, `quiz`, `game`, `scratch`, `timeline`, `question`, `wishes`, `advent`, `selfie`. For example `https://ishu-turns-26.vercel.app/frame?demo=surprise` on a paired device.
 
 After deploying, press **Reconnect Telegram** in Settings once so the new commands show in Telegram's menu.
 

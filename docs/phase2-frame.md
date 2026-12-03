@@ -4,9 +4,9 @@
 
 ## Pair a device (once)
 
-1. On the phone, open `https://love-bday-nine.vercel.app/frame#token=<DEVICE_TOKEN>`.
+1. On the phone, open `https://ishu-turns-26.vercel.app/frame#token=<DEVICE_TOKEN>`.
 2. The token is saved in the browser's localStorage and removed from the address bar. It's in the `#fragment`, so it never reaches server logs.
-3. After that, open plain `https://love-bday-nine.vercel.app/frame`.
+3. After that, open plain `https://ishu-turns-26.vercel.app/frame`.
 
 To re-pair or rotate the token: run `cd web && npm run device-token`, update `devices.token_hash` in Supabase, then open the new `#token=` link on the phone.
 
