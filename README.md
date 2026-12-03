@@ -19,6 +19,8 @@ android/    Kotlin kiosk app (Phase 4)
 
 What the frame can do, and how to preview each part: [docs/features.md](docs/features.md).
 
+Set up the phone from a download link and test every feature one by one: [docs/phone-setup.md](docs/phone-setup.md). Latest APK: https://github.com/sayantann11/love-bday/releases/latest/download/tulika-os.apk
+
 ## Dev
 
 ```bash

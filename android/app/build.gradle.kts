@@ -22,8 +22,8 @@ android {
         applicationId = "com.lovebday.frame"
         minSdk = 21
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.2.0"
+        versionCode = 4
+        versionName = "1.3.0"
 
         buildConfigField("String", "FRAME_URL", "\"${cfg("frameUrl", "https://ishu-turns-26.vercel.app/frame")}\"")
         // Fallback only. Set your own PIN over adb (see docs/android-setup.md).
@@ -34,11 +34,26 @@ android {
 
     buildFeatures { buildConfig = true }
 
+    // One fixed key for every build, so a new APK installs over the old one as an update. (The
+    // default debug key is made fresh on each CI machine, which forces an uninstall every time.)
+    // This key guards nothing secret: the app holds no keys, and only someone with the phone in hand
+    // could install anything on it.
+    signingConfigs {
+        create("frame") {
+            storeFile = rootProject.file("signing/tulika-os.jks")
+            storePassword = "tulika-os"
+            keyAlias = "tulika-os"
+            keyPassword = "tulika-os"
+        }
+    }
+
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("frame")
+        }
         release {
             isMinifyEnabled = false
-            // Signed with the debug key so `assembleRelease` is installable without a keystore.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("frame")
         }
     }
 

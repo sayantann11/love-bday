@@ -159,6 +159,7 @@ class MainActivity : Activity() {
      * Returns true if anything changed.
      */
     private fun readSetupExtras(intent: Intent?): Boolean {
+        if (readPairLink(intent)) return true
         val extras = intent?.extras ?: return false
         var changed = false
         extras.getString("token")?.trim()?.takeIf { it.isNotEmpty() }?.let {
@@ -179,6 +180,27 @@ class MainActivity : Activity() {
             Toast.makeText(this, "Frame settings saved", Toast.LENGTH_SHORT).show()
         }
         return changed
+    }
+
+    /**
+     * Pairing without a computer: the dashboard's "Pair this phone" link,
+     * `tulikaos://pair?token=<T>&pin=<P>`, tapped in the phone's own browser.
+     * Accepted only while the app isn't yet paired, or isn't the locked kiosk (device owner), so a
+     * stray link can never re-pair the finished frame. Re-pairing it goes through adb as before.
+     */
+    private fun readPairLink(intent: Intent?): Boolean {
+        val uri = intent?.data ?: return false
+        if (uri.scheme != "tulikaos" || uri.host != "pair") return false
+        intent.data = null
+        if (prefs.deviceToken != null && Kiosk.isDeviceOwner(this)) {
+            Toast.makeText(this, "Already paired. Use the setup guide to pair it again.", Toast.LENGTH_LONG).show()
+            return false
+        }
+        val token = uri.getQueryParameter("token")?.trim()?.takeIf { it.length >= 20 } ?: return false
+        prefs.deviceToken = token
+        uri.getQueryParameter("pin")?.trim()?.takeIf { it.length >= 4 && it.all(Char::isDigit) }?.let { prefs.exitPin = it }
+        Toast.makeText(this, "Paired ❤", Toast.LENGTH_SHORT).show()
+        return true
     }
 
     // ----- WebView -----

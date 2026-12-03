@@ -8,7 +8,7 @@ The app holds only the frame URL plus the device token and exit PIN you give it 
 
 - The phone and its USB cable
 - A computer with **adb** ([Android platform-tools](https://developer.android.com/tools/releases/platform-tools); on a Mac, `brew install android-platform-tools`)
-- The APK: GitHub → **Actions** → latest **Android APK** run → **Artifacts** → `our-little-window-apk` (a zip with `app-debug.apk` inside)
+- The APK: https://github.com/sayantann11/love-bday/releases/latest/download/tulika-os.apk (opens straight on the phone too). To set up without a computer, see [phone-setup.md](phone-setup.md).
 - The device token from Phase 2 (the one in the pairing link)
 
 ## 1. Factory reset with no accounts
@@ -33,7 +33,7 @@ Android only allows a device owner when **no accounts** are on the phone.
 ## 3. Install the app
 
 ```sh
-adb install -r app-debug.apk
+adb install -r tulika-os.apk
 ```
 
 `INSTALL_FAILED_USER_RESTRICTED` means **Install via USB** is still off.
@@ -79,7 +79,7 @@ The frame opens, a toast says "Frame settings saved", and the phone locks into k
 
 Once the frame shows your photos:
 
-1. Dashboard → **Devices**. The phone appears as "Tulika OS app 1.2.0".
+1. Dashboard → **Devices**. The phone appears as "Tulika OS app 1.3.0".
 2. Remove every other device (tokens you used in a browser for testing).
 3. Press **Turn on app only**. From then on, only this app can load the frame, even if someone had a token.
 
@@ -116,10 +116,10 @@ Hold your finger on the **top-left corner** for **5 seconds**, enter the PIN, th
 Version 1.2.0 adds the camera for the selfie screen. As device owner, the app grants itself camera access the first time she opens it, so there's no prompt.
 
 
-Download the new APK from Actions, then:
+Download the new APK from the link at the top (builds from 1.3.0 on install over each other as updates), then:
 
 ```sh
-adb install -r app-debug.apk
+adb install -r tulika-os.apk
 ```
 
 Device owner, token and PIN are kept. The app restarts into the frame.
