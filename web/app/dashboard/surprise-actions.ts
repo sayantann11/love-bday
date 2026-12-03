@@ -294,3 +294,21 @@ export async function rotateWishCode() {
   if (error) throw new Error(error.message);
   revalidatePath("/dashboard/wishes");
 }
+
+// ----------------------------------------------------------- drone show ---
+
+const DRONE_PHOTO = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+
+/** The drone-show portrait: a small photo (prepared in the browser) and the name written in drones. */
+export async function saveDrone(_prev: FormState, form: FormData): Promise<FormState> {
+  await requireAdmin();
+  const photo = text(form, "photo");
+  const name = (text(form, "name") ?? "").toUpperCase().slice(0, 24);
+  if (photo && (!DRONE_PHOTO.test(photo) || photo.length > 800_000)) return { error: "That photo didn't work. Try a smaller one." };
+  const update: Record<string, string> = { name, updated_at: new Date().toISOString() };
+  if (photo) update.photo = photo;
+  const { error } = await adminDb().from("drone_show").upsert({ id: 1, ...update });
+  if (error) return { error: error.message };
+  refresh();
+  return { ok: photo ? "Saved. The drone show opens her birthday." : "Saved." };
+}

@@ -206,7 +206,7 @@ const FEATURE_DEFAULTS: Record<keyof Features, true> = {
   surprise: true, gift: true, letters: true, morning_note: true, on_this_day: true,
   weather: true, song: true, hugs: true, reactions: true,
   quiz: true, game: true, scratch: true, timeline: true, question: true,
-  wishes: true, advent: true, selfie: true, bedtime: true, videos: true,
+  wishes: true, advent: true, selfie: true, bedtime: true, videos: true, drone: true,
 };
 
 export async function saveSettings(_prev: SettingsState, form: FormData): Promise<SettingsState> {

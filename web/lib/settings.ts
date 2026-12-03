@@ -25,6 +25,7 @@ export type Features = {
   selfie: boolean;
   bedtime: boolean;
   videos: boolean;
+  drone: boolean;
 };
 
 export type SongMode = "off" | "birthday" | "daily";

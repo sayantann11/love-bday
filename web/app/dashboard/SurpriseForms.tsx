@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState } from "react";
-import { addNote, saveGift, saveReasons, saveSurpriseAudio, type FormState } from "./surprise-actions";
+import { addNote, saveDrone, saveGift, saveReasons, saveSurpriseAudio, type FormState } from "./surprise-actions";
 import { uploadDirect } from "@/components/upload";
 
 function Status({ state }: { state: FormState }) {
@@ -156,6 +156,74 @@ export function NoteForm({ kind, date }: { kind: Kind; date?: string }) {
       {c.audio && <Upload kind="audio" name="audio_path" label={kind === "bedtime" ? "Voice note" : "Voice note (optional)"} accept="audio/*" onBusy={setBusy} />}
       <Status state={state} />
       <button className="btn-primary" disabled={pending || busy}>{pending ? "Saving…" : c.button}</button>
+    </form>
+  );
+}
+
+/** Shrinks a photo to at most 480 px wide in the browser (keeping transparency) and returns a data URL. */
+async function shrinkPhoto(file: File): Promise<string> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((ok, fail) => {
+      const i = new Image();
+      i.onload = () => ok(i);
+      i.onerror = () => fail(new Error("Couldn't read that image."));
+      i.src = url;
+    });
+    const k = Math.min(1, 480 / img.naturalWidth);
+    const c = document.createElement("canvas");
+    c.width = Math.round(img.naturalWidth * k);
+    c.height = Math.round(img.naturalHeight * k);
+    c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
+    const webp = c.toDataURL("image/webp", 0.88);
+    return webp.startsWith("data:image/webp") ? webp : c.toDataURL("image/png");
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+export function DroneForm({ photo, name }: { photo: string | null; name: string }) {
+  const [state, action, pending] = useActionState<FormState, FormData>(saveDrone, {});
+  const [next, setNext] = useState("");
+  const [status, setStatus] = useState("");
+  async function pick(file: File | undefined) {
+    setNext("");
+    if (!file) return setStatus("");
+    try {
+      setStatus("Preparing…");
+      setNext(await shrinkPhoto(file));
+      setStatus("");
+    } catch (e) {
+      setStatus(e instanceof Error ? e.message : "That photo didn't work.");
+    }
+  }
+  const shown = next || photo;
+  return (
+    <form action={action} className="card space-y-3">
+      <span className="label">Drone-show portrait</span>
+      <p className="text-sm text-stone-600">
+        The first thing she sees at midnight: drones rise over a city skyline, swirl into a globe, then form her face with
+        her name underneath and fireworks around it. Then the fireworks, your voice note, the reasons, the gift and the
+        wishes follow. A head-and-shoulders photo works best; a cut-out (transparent background) works best of all.
+        Preview with <code>?demo=drone</code>.
+      </p>
+      {shown && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={shown} alt="" className="h-40 rounded-lg bg-stone-800 object-contain p-1" />
+      )}
+      <div>
+        <label className="label">{photo ? "Replace photo" : "Photo"}</label>
+        <input type="file" accept="image/*" onChange={(e) => pick(e.target.files?.[0])} className="text-sm" />
+        <input type="hidden" name="photo" value={next} />
+        {status && <p className="mt-1 text-xs text-stone-500">{status}</p>}
+      </div>
+      <div>
+        <label className="label" htmlFor="drone_name">Name written in drones</label>
+        <input id="drone_name" name="name" defaultValue={name} maxLength={24} className="input uppercase" placeholder="ISHU" />
+        <p className="mt-1 text-xs text-stone-500">Letters, numbers, - ! . and ♥. Leave empty for no name.</p>
+      </div>
+      <Status state={state} />
+      <button className="btn-primary" disabled={pending}>{pending ? "Saving…" : "Save"}</button>
     </form>
   );
 }

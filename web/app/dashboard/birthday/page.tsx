@@ -4,7 +4,7 @@ import { signPaths } from "@/lib/storage";
 import { NOTE_COLUMNS, todayIst, type Note } from "@/lib/notes";
 import { formatIst, nextBirthday } from "@/lib/time";
 import { deleteNote, resetNote } from "../surprise-actions";
-import { GiftForm, NoteForm, ReasonsForm, SurpriseVoiceForm } from "../SurpriseForms";
+import { DroneForm, GiftForm, NoteForm, ReasonsForm, SurpriseVoiceForm } from "../SurpriseForms";
 
 const DAY = 86_400_000;
 function addDays(iso: string, n: number) {
@@ -15,10 +15,12 @@ function pretty(iso: string) {
 }
 
 export default async function BirthdayPage() {
-  const [settings, notesRes] = await Promise.all([
+  const [settings, notesRes, droneRes] = await Promise.all([
     getSettings(),
     adminDb().from("notes").select(NOTE_COLUMNS).in("kind", ["reason", "gift", "advent"]).order("sort_order").order("created_at"),
+    adminDb().from("drone_show").select("photo, name").eq("id", 1).maybeSingle(),
   ]);
+  const drone = droneRes.error ? null : droneRes.data;
   if (notesRes.error) throw new Error(notesRes.error.message);
   const notes = notesRes.data as Note[];
   const reasons = notes.filter((n) => n.kind === "reason").map((n) => n.body);
@@ -35,7 +37,8 @@ export default async function BirthdayPage() {
         <h1 className="font-serif text-2xl">Birthday surprise</h1>
         <p className="mt-1 text-sm text-stone-600">
           {b.isToday ? "It's today! 🎂" : `${b.days} day${b.days === 1 ? "" : "s"} to go.`} At 23:59:50 the night before, the
-          frame wakes up, counts down 10…1, then fireworks, your voice note, the reasons, and finally the gift.
+          frame wakes up, counts down 10…1, then the drone show, fireworks, your voice note, the reasons, the gift, and
+          finally the wishes from friends and family.
         </p>
       </div>
 
@@ -43,11 +46,12 @@ export default async function BirthdayPage() {
         <span className="label">Preview it yourself</span>
         <p>
           Open the frame on your own phone or laptop (pair it once with the same <code>#token=</code> link), then add{" "}
-          <code>?demo=surprise</code>, <code>?demo=gift</code> or <code>?demo=hug</code> to the address, e.g.{" "}
+          <code>?demo=drone</code>, <code>?demo=surprise</code>, <code>?demo=gift</code> or <code>?demo=hug</code> to the address, e.g.{" "}
           <code>/frame?demo=surprise</code>. Demos never mark anything as opened.
         </p>
       </section>
 
+      <DroneForm photo={drone?.photo ?? null} name={drone?.name ?? "ISHU"} />
       <ReasonsForm reasons={reasons} />
       <SurpriseVoiceForm current={settings.surprise_audio_path ? (urls.get(settings.surprise_audio_path) ?? null) : null} />
       <GiftForm
