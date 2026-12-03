@@ -6,6 +6,10 @@
  *   var show = window.DroneShow.create(canvas, { photo: dataUrl, name: "ISHU", sound: true,
  *                                                 loop: false, endAt: 19.3, onEnd: fn });
  *   show.reveal();  show.setSound(true);  show.stop();
+ *   window.DroneShow.prepare(dataUrl, cb)  analyses the photo ahead of time (1-2 s of work on an old
+ *                                          phone), so the show starts instantly when it's needed.
+ * Slow phones: the show measures its own frame rate and steps down (sharper canvas off, fewer
+ * firework sparks) instead of stuttering, and its clock follows real time, so it ends on schedule.
  * Every number below was tuned by testing; keep them unless you test again.
  */
 (function () {
@@ -543,19 +547,14 @@
     var nd = nameDots(name, W / 2, nameTop, textH, W);
     nd.forEach(function (q) { drones.push({ px: -1, py: -1, tx: q.x, ty: q.y, col: [255, 196, 140], kind: "name", alpha: 1 }); });
 
-    // Prepare colour strings once (drawing is the hot path).
-    drones.forEach(function (dr) {
-      dr.fill = rgbStr(dr.col);
-      dr.core = rgbStr(toWhite(dr.col, 0.7));
-      dr.d = Math.random() * 0.22;
-    });
+    // Each drone's small random delay when the formation changes shape.
+    drones.forEach(function (dr) { dr.d = Math.random() * 0.22; });
     var faceBottom = top + (fb.y + fb.h) * scale;
     return {
       drones: drones,
       layout: { W: W, H: H, horizon: horizon, top: top, left: left, pw: pw, ph: ph, textH: textH, gap: gap, scale: scale, sp: sp,
         R: Math.max(1.4, sp * 0.2), faceCx: left + o.cx * scale, faceBottom: faceBottom,
-        faceRect: { x: left + o.cx * scale - o.rx * scale, y: top + o.cy * scale - o.ry * scale, w: o.rx * 2 * scale, h: o.ry * 2 * scale },
-        skinCol: rgbStr(skinColourStatic(A)) }
+        faceRect: { x: left + o.cx * scale - o.rx * scale, y: top + o.cy * scale - o.ry * scale, w: o.rx * 2 * scale, h: o.ry * 2 * scale } }
     };
   }
   function skinColourStatic(A) {
@@ -645,7 +644,12 @@
   };
   Sound.prototype.setOn = function (v) {
     this.on = v;
-    if (v) { var c = this.ensure(); if (c && c.resume) { try { c.resume(); } catch (e) { /* ignore */ } } }
+    if (v) {
+      var c = this.ensure();
+      if (c && c.resume && c.state !== "closed") {
+        try { var r = c.resume(); if (r && r.catch) r.catch(function () {}); } catch (e) { /* ignore */ }
+      }
+    }
   };
   Sound.prototype.out = function (pan) {
     var ctx = this.ctx, g = ctx.createGain();
@@ -724,7 +728,7 @@
     return r;
   };
   Fireworks.prototype.explode = function (x, y, Lo, silent) {
-    var M = Math.min(Lo.W, Lo.H), n = Math.floor(rand(110, 190)), willow = Math.random() < 0.18;
+    var M = Math.min(Lo.W, Lo.H), n = Math.floor(rand(110, 190) * (Lo.sparkScale || 1)), willow = Math.random() < 0.18;
     var ring = !willow && Math.random() < 0.3, pal = PALETTE[Math.floor(Math.random() * PALETTE.length)];
     var base = M * rand(0.2, 0.32);
     for (var i = 0; i < n; i++) {
@@ -732,7 +736,7 @@
       var col = willow ? "255,200,120" : null;
       if (!col) { var h = rand(pal[0], pal[1]); col = hslToRgb(h, 1, 0.64).join(","); }
       this.sparks.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0,
-        max: willow ? rand(2.6, 3.6) : rand(1.3, 2.2), drag: willow ? 1.6 : 1.1, col: col });
+        max: willow ? rand(2.6, 3.6) : rand(1.3, 2.2), drag: willow ? 1.6 : 1.1, rgb: "rgb(" + col + ")" });
     }
     this.flashes.push({ x: x, y: y, age: 0 });
     if (!silent) this.sound.burst(x / Lo.W * 2 - 1, clamp(1 - y / Lo.horizon, 0, 1) * 0.5 + Math.random() * 0.3, willow, Math.random() < 0.35);
@@ -743,7 +747,7 @@
       if (this.next <= 0) {
         var busy = t > 6 && t < 20;
         this.launch(Lo);
-        if (busy && Math.random() < 0.3) this.launch(Lo);
+        if (busy && Math.random() < 0.3 * (Lo.sparkScale || 1)) this.launch(Lo);
         this.next = busy ? rand(0.3, 0.8) : rand(0.9, 2.2);
       }
     }
@@ -766,7 +770,7 @@
     x.save();
     x.globalCompositeOperation = "lighter";
     var M = Math.min(Lo.W, Lo.H);
-    this.flashes.forEach(function (f) {
+    if (!Lo.noFlash) this.flashes.forEach(function (f) {
       var a = 0.22 * (1 - f.age / 0.6), rr = 0.32 * M;
       var gr = x.createRadialGradient(f.x, f.y, 0, f.x, f.y, rr);
       gr.addColorStop(0, "rgba(255,220,180," + a.toFixed(3) + ")");
@@ -787,9 +791,11 @@
       var u = s.life / s.max, a = Math.pow(1 - u, 1.5);
       if (u > 0.6) a *= 0.6 + 0.4 * Math.sin(40 * s.life);
       if (a <= 0.01) return;
-      x.strokeStyle = "rgba(" + s.col + "," + a.toFixed(3) + ")";
+      x.globalAlpha = a;
+      x.strokeStyle = s.rgb;
       x.beginPath(); x.moveTo(s.x - s.vx * 0.07, s.y - s.vy * 0.07); x.lineTo(s.x, s.y); x.stroke();
     });
+    x.globalAlpha = 1;
     x.restore();
   };
   function hslToRgb(h, s, l) {
@@ -798,23 +804,88 @@
     return [f(0), f(8), f(4)];
   }
 
+  // ------------------------------------------------------ drone sprites ---
+  // Drawing two arcs per drone per frame is the slowest part on an old phone, so each drone colour
+  // (rounded to 16 levels per channel) is painted once into an atlas and stamped with drawImage.
+  function buildAtlas(drones, R, dpr) {
+    var keys = {}, list = [];
+    function q(v) { return Math.min(15, Math.round(v / 17)); }
+    drones.forEach(function (dr) {
+      var k = q(dr.col[0]) * 256 + q(dr.col[1]) * 16 + q(dr.col[2]);
+      if (keys[k] === undefined) { keys[k] = list.length; list.push(dr.col); }
+      dr.sprite = keys[k];
+    });
+    var cell = Math.ceil((R * 2 + 2) * dpr), perRow = Math.max(1, Math.min(list.length, Math.floor(2048 / cell)));
+    var c = document.createElement("canvas");
+    c.width = cell * perRow; c.height = cell * Math.ceil(list.length / perRow);
+    var x = c.getContext("2d");
+    var r = R * dpr, rc = R * 0.58 * dpr;
+    list.forEach(function (col, i) {
+      var cx = (i % perRow) * cell + cell / 2, cy = Math.floor(i / perRow) * cell + cell / 2;
+      x.fillStyle = rgbStr(col); x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.fill();
+      x.fillStyle = rgbStr(toWhite(col, 0.7)); x.beginPath(); x.arc(cx, cy, rc, 0, Math.PI * 2); x.fill();
+    });
+    return { canvas: c, cell: cell, perRow: perRow, size: cell / dpr, keys: keys, list: list };
+  }
+  function spriteFor(atlas, col) {
+    function q(v) { return Math.min(15, Math.round(v / 17)); }
+    var k = q(col[0]) * 256 + q(col[1]) * 16 + q(col[2]);
+    return atlas.keys[k];
+  }
+
+  // Analyses kept by photo, so prepare() ahead of time makes create() start instantly.
+  var prepared = { photo: null, A: null };
+  function prepare(photo, cb) {
+    if (prepared.photo === photo && prepared.A) { if (cb) cb(true); return; }
+    var img = new Image();
+    img.onload = function () {
+      try { prepared = { photo: photo, A: analyse(img) }; } catch (e) { if (cb) cb(false); return; }
+      if (cb) cb(true);
+    };
+    img.onerror = function () { if (cb) cb(false); };
+    img.src = photo;
+  }
+
+  // Quality steps for slow phones: 0 = full, 1 = 1x canvas and fewer sparks, 2 = also no flashes.
+  var SLOW_MS = 42, QUALITY_MAX = 2;
+
   // ----------------------------------------------------------- the show ---
   function create(canvas, opts) {
     opts = opts || {};
     var ctx = canvas.getContext("2d");
     var sound = new Sound(), fw = new Fireworks(sound);
-    var A = null, F = null, sky = null, W = 0, H = 0, dpr = 1;
+    var A = null, F = null, sky = null, atlas = null, bg = null, W = 0, H = 0, dpr = 1;
     var t = 0, clock = 0, last = 0, raf = 0, stopped = false, ended = false;
+    var quality = opts.quality || 0, slowSum = 0, slowN = 0, settle = 0;
     var name = opts.name == null ? "" : String(opts.name).trim();
     var loop = opts.loop !== false, endAt = opts.endAt || null;
 
     function layout() {
       var r = canvas.getBoundingClientRect();
       W = Math.max(1, Math.round(r.width || window.innerWidth)); H = Math.max(1, Math.round(r.height || window.innerHeight));
-      dpr = Math.min(2, window.devicePixelRatio || 1);
+      dpr = quality > 0 ? 1 : Math.min(2, window.devicePixelRatio || 1);
       canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
       sky = renderSkyline(W, H, dpr);
-      if (A) { F = buildFormation(A, W, H, name); assignPaths(F); }
+      bg = null;
+      if (A) {
+        // Keep the same formation (and its random launch order) when only the quality changes.
+        if (!F || F.layout.W !== W || F.layout.H !== H) { F = buildFormation(A, W, H, name); assignPaths(F); }
+        F.layout.sparkScale = quality > 0 ? 0.55 : 1;
+        F.layout.noFlash = quality > 1;
+        atlas = buildAtlas(F.drones, F.layout.R, dpr);
+        F.layout.skinSprite = spriteFor(atlas, skinColourStatic(A));
+      }
+    }
+
+    // Steps quality down when the average frame over ~1 s is slower than SLOW_MS. Never steps back up.
+    function watchSpeed(ms) {
+      if (quality >= QUALITY_MAX || !F) return;
+      if (settle > 0) { settle--; return; }
+      slowSum += ms; slowN++;
+      if (slowN < 30) return;
+      var avg = slowSum / slowN;
+      slowSum = 0; slowN = 0;
+      if (avg > SLOW_MS) { quality++; settle = 20; layout(); }
     }
 
     function globePos(dr, rot, Lo) {
@@ -835,8 +906,12 @@
     function frame(now) {
       if (stopped) return;
       raf = requestAnimationFrame(frame);
-      var dt = last ? Math.min(0.05, (now - last) / 1000) : 0.016;
+      var ms = last ? now - last : 16;
+      // Follow real time down to ~8 fps so the show keeps its length on a slow phone; longer gaps
+      // (the tab was hidden, a long task) are not skipped over.
+      var dt = Math.min(0.12, ms / 1000);
       last = now;
+      watchSpeed(ms);
       t += dt; clock += dt;
       if (endAt && t >= endAt && !ended) { ended = true; if (opts.onEnd) opts.onEnd(); }
       if (t >= LOOP) { if (loop) { t -= LOOP; fw.next = 0.5; } else t = LOOP - 0.001; }
@@ -845,9 +920,11 @@
 
     function draw(dt) {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      var g = ctx.createLinearGradient(0, 0, 0, H * 0.965);
-      g.addColorStop(0, "#010207"); g.addColorStop(1, "#0a0b1a");
-      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      if (!bg) {
+        bg = ctx.createLinearGradient(0, 0, 0, H * 0.965);
+        bg.addColorStop(0, "#010207"); bg.addColorStop(1, "#0a0b1a");
+      }
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
       if (!F) { if (sky) ctx.drawImage(sky, 0, 0, W, H); return; }
       var Lo = F.layout;
       fw.step(dt, t, Lo, t > 2 && t < 25);
@@ -856,8 +933,8 @@
       var rot = 2 * Math.PI * (smootherstep((t - 1.5) / 6.5) + smootherstep((t - 19.6) / 6.5));
       var breath = 1 + 0.007 * Math.sin(2 * Math.PI * clock / 4.8);
       var lift = -0.003 * Lo.ph * (0.5 + 0.5 * Math.sin(2 * Math.PI * clock / 4.8));
-      var blink = blinkAmount(), R = Lo.R, Rc = R * 0.58, TAU = Math.PI * 2;
-      var D = F.drones;
+      var blink = blinkAmount();
+      var D = F.drones, AT = atlas.canvas, cell = atlas.cell, per = atlas.perRow, size = atlas.size, half = size / 2;
       for (var i = 0; i < D.length; i++) {
         var dr = D[i];
         // Portrait target, alive (breathing, hair sway).
@@ -871,9 +948,9 @@
             py += w * 0.6 * Math.sin(1.1 * ph - py * 0.011 + 1.3);
           }
         }
-        var pa = dr.alpha, fill = dr.fill, core = dr.core;
+        var pa = dr.alpha, sprite = dr.sprite;
         if (dr.hidden) pa = blink > 0 ? dr.alpha * blink : 0;
-        else if (dr.eye && blink > 0) { fill = blink > 0.5 ? Lo.skinCol : fill; core = blink > 0.5 ? Lo.skinCol : core; }
+        else if (dr.eye && blink > 0.5) sprite = Lo.skinSprite;
         var x, y, a;
         if (t < T_LIFT) {
           x = dr.lx; y = dr.ly; a = 0.5 * smootherstep((t - dr.d * 2.5) / 0.5);
@@ -899,10 +976,7 @@
         if (dr.hidden && (t < T_FACE || t > T_HOLD_END)) continue;
         if (a <= 0.01) continue;
         ctx.globalAlpha = a;
-        ctx.fillStyle = fill;
-        ctx.beginPath(); ctx.arc(x, y, R, 0, TAU); ctx.fill();
-        ctx.fillStyle = core;
-        ctx.beginPath(); ctx.arc(x, y, Rc, 0, TAU); ctx.fill();
+        ctx.drawImage(AT, (sprite % per) * cell, Math.floor(sprite / per) * cell, cell, cell, x - half, y - half, size, size);
       }
       ctx.globalAlpha = 1;
       ctx.drawImage(sky, 0, 0, W, H);
@@ -911,25 +985,33 @@
     function onResize() { layout(); }
     window.addEventListener("resize", onResize);
 
-    var img = new Image();
-    img.onload = function () {
+    function begin(analysis) {
       if (stopped) return;
-      try { A = analyse(img); } catch (e) { if (opts.onReady) opts.onReady(false, e); return; }
+      A = analysis;
       layout();
-      t = 0; last = 0;
+      t = 0; last = 0; settle = 20;
       if (opts.onReady) opts.onReady(true);
-    };
-    img.onerror = function () { if (opts.onReady) opts.onReady(false); };
+    }
     layout();
     raf = requestAnimationFrame(frame);
     if (opts.sound) sound.setOn(true);
-    if (opts.photo) img.src = opts.photo;
+    if (opts.photo && prepared.photo === opts.photo && prepared.A) begin(prepared.A);
+    else if (opts.photo) {
+      // Give the browser a frame to paint the skyline before the heavy analysis blocks it.
+      setTimeout(function () {
+        prepare(opts.photo, function (ok) {
+          if (stopped) return;
+          if (ok) begin(prepared.A); else if (opts.onReady) opts.onReady(false);
+        });
+      }, 50);
+    } else if (opts.onReady) setTimeout(function () { opts.onReady(false); }, 0);
 
     return {
       reveal: function () { if (t < T_TURN) { t = T_TURN; } },
       replay: function () { t = 0; ended = false; fw.reset(); },
       time: function () { return t; },
       ready: function () { return !!F; },
+      quality: function () { return quality; },
       setSound: function (v) { sound.setOn(!!v); },
       soundOn: function () { return sound.on; },
       // Test hook: jump to a moment in the loop.
@@ -938,10 +1020,13 @@
         stopped = true;
         cancelAnimationFrame(raf);
         window.removeEventListener("resize", onResize);
-        if (sound.ctx && sound.ctx.close) { try { sound.ctx.close(); } catch (e) { /* ignore */ } }
+        sound.on = false;
+        if (sound.ctx && sound.ctx.close && sound.ctx.state !== "closed") {
+          try { var r = sound.ctx.close(); if (r && r.catch) r.catch(function () {}); } catch (e) { /* ignore */ }
+        }
       }
     };
   }
 
-  window.DroneShow = { create: create, analyse: analyse };
+  window.DroneShow = { create: create, analyse: analyse, prepare: prepare };
 })();

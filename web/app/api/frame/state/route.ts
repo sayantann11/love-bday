@@ -5,6 +5,7 @@ import { signPaths } from "@/lib/storage";
 import { nextBirthday } from "@/lib/time";
 import { dailyNote, NOTE_COLUMNS, todayIst, type Note } from "@/lib/notes";
 import { currentWeather } from "@/lib/weather";
+import { parseHealth } from "@/lib/devices";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -106,15 +107,17 @@ export async function GET(request: Request) {
 
   // Best-effort heartbeat; never fail the frame because of it.
   const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null;
-  await db
-    .from("devices")
-    .update({
-      last_seen_at: now.toISOString(),
-      app_version: request.headers.get("x-app-version"),
-      ip: forwarded,
-    })
-    .eq("id", device.id)
-    .then(({ error }) => error && console.error("heartbeat failed", error.message));
+  const beat = {
+    last_seen_at: now.toISOString(),
+    app_version: request.headers.get("x-app-version"),
+    ip: forwarded,
+  };
+  const health = parseHealth(request.headers.get("x-frame-health"));
+  const { error: beatError } = await db.from("devices").update(health ? { ...beat, health } : beat).eq("id", device.id);
+  if (beatError && health) {
+    // The health column may not exist yet (deploy ahead of migration 0005): keep the heartbeat.
+    await db.from("devices").update(beat).eq("id", device.id);
+  } else if (beatError) console.error("heartbeat failed", beatError.message);
 
   return Response.json(
     {

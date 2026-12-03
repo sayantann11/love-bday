@@ -32,15 +32,22 @@ self.addEventListener("fetch", function (event) {
   var url = new URL(req.url);
 
   if (isShell(url)) {
-    // Network first so updates land quickly; cache when offline.
-    event.respondWith(
-      fetch(req).then(function (res) {
-        if (res.ok) { var copy = res.clone(); caches.open(SHELL).then(function (c) { c.put(url.pathname, copy); }); }
-        return res;
-      }).catch(function () {
-        return caches.match(url.pathname, { cacheName: SHELL }).then(function (hit) { return hit || Response.error(); });
-      })
-    );
+    // Network first so updates land quickly; the cached copy when offline, or when the Wi-Fi is so
+    // slow that the network hasn't answered in 6 s (a hanging request would leave the screen blank).
+    var fresh = fetch(req).then(function (res) {
+      if (res.ok) { var copy = res.clone(); caches.open(SHELL).then(function (c) { c.put(url.pathname, copy); }); }
+      return res;
+    });
+    var cached = function () { return caches.match(url.pathname, { cacheName: SHELL }); };
+    event.respondWith(new Promise(function (resolve) {
+      var done = false;
+      function settle(res) { if (!done && res) { done = true; resolve(res); } }
+      var timer = setTimeout(function () { cached().then(settle); }, 6000);
+      fresh.then(function (res) { clearTimeout(timer); settle(res); }, function () {
+        clearTimeout(timer);
+        cached().then(function (hit) { settle(hit || Response.error()); });
+      });
+    }));
     return;
   }
 

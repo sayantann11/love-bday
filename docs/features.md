@@ -57,5 +57,7 @@ usual fireworks, voice note, reasons, gift, and then the wishes from friends and
   cut-out with a transparent background works best) and the name to write (default `ISHU`).
 - The photo is kept in the private `drone_show` table, never in this public repo, and cached on the frame.
 - Preview with `/frame?demo=drone`. On her birthday it's also in the ✨ menu as "Drone show".
+- Rehearse it on the real phone from **Dashboard → Birthday → Rehearse on the real frame** (marks nothing opened).
+- On a slow phone it steps its quality down by itself and keeps to its timeline; the Devices page shows which step it used.
 - Tap once to jump to the reveal; tap again to move on. Feature flag: `drone`.
 - Code: `web/public/frame/drone-show.js` (plain canvas, no libraries).

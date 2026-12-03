@@ -3,7 +3,7 @@ import { getSettings } from "@/lib/settings";
 import { signPaths } from "@/lib/storage";
 import { NOTE_COLUMNS, todayIst, type Note } from "@/lib/notes";
 import { formatIst, nextBirthday } from "@/lib/time";
-import { deleteNote, resetNote } from "../surprise-actions";
+import { deleteNote, rehearse, resetNote } from "../surprise-actions";
 import { DroneForm, GiftForm, NoteForm, ReasonsForm, SurpriseVoiceForm } from "../SurpriseForms";
 
 const DAY = 86_400_000;
@@ -49,6 +49,25 @@ export default async function BirthdayPage() {
           <code>?demo=drone</code>, <code>?demo=surprise</code>, <code>?demo=gift</code> or <code>?demo=hug</code> to the address, e.g.{" "}
           <code>/frame?demo=surprise</code>. Demos never mark anything as opened.
         </p>
+      </section>
+
+      <section className="card space-y-2 text-sm">
+        <span className="label">Rehearse on the real frame</span>
+        <p>
+          Plays on the phone itself within about 10 seconds, exactly as it will at midnight, so you can check the drone
+          show runs smoothly on it. Like the demos, it marks nothing as opened and the real surprise still plays on the
+          night. Don&apos;t press it if she might be looking at the frame.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <form action={rehearse}>
+            <input type="hidden" name="kind" value="drone" />
+            <button className="btn">🛸 Play the drone show</button>
+          </form>
+          <form action={rehearse}>
+            <input type="hidden" name="kind" value="surprise" />
+            <button className="btn">🎆 Play the whole midnight surprise</button>
+          </form>
+        </div>
       </section>
 
       <DroneForm photo={drone?.photo ?? null} name={drone?.name ?? "ISHU"} />

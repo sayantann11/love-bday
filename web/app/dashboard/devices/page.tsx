@@ -1,20 +1,14 @@
 import { headers } from "next/headers";
-import { adminDb } from "@/lib/supabase/admin";
 import { getSettings } from "@/lib/settings";
 import { formatIst } from "@/lib/time";
+import { listDevices } from "@/lib/device-list";
+import { isOnline } from "@/lib/devices";
+import DeviceHealthLine from "@/components/DeviceHealth";
 import { removeDevice, setAppOnly } from "./actions";
 import PairForm from "./PairForm";
 
-const ONLINE_MS = 90_000;
-
 export default async function DevicesPage() {
-  const [settings, devicesRes, h] = await Promise.all([
-    getSettings(),
-    adminDb().from("devices").select("id, name, last_seen_at, app_version, ip, created_at").order("created_at"),
-    headers(),
-  ]);
-  if (devicesRes.error) throw new Error(devicesRes.error.message);
-  const devices = devicesRes.data;
+  const [settings, devices, h] = await Promise.all([getSettings(), listDevices(), headers()]);
   const site = `${h.get("x-forwarded-proto") ?? "https"}://${h.get("x-forwarded-host") ?? h.get("host") ?? ""}`;
 
   return (
@@ -50,7 +44,7 @@ export default async function DevicesPage() {
         </p>
         {devices.length === 0 && <p className="text-sm text-stone-400">No devices.</p>}
         {devices.map((d) => {
-          const online = d.last_seen_at && Date.now() - new Date(d.last_seen_at).getTime() < ONLINE_MS;
+          const online = isOnline(d.last_seen_at);
           const isApp = (d.app_version ?? "").length > 0 && d.app_version !== "web";
           return (
             <div key={d.id} className="card flex flex-wrap items-center justify-between gap-3 text-sm">
@@ -63,6 +57,7 @@ export default async function DevicesPage() {
                   {isApp ? `Tulika OS app ${d.app_version}` : d.last_seen_at ? "browser" : "not used yet"}
                   {d.ip ? ` · ${d.ip}` : ""} · added {formatIst(d.created_at)}
                 </p>
+                <DeviceHealthLine health={d.health} />
               </div>
               <form action={removeDevice}>
                 <input type="hidden" name="id" value={d.id} />

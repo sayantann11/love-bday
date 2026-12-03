@@ -312,3 +312,13 @@ export async function saveDrone(_prev: FormState, form: FormData): Promise<FormS
   refresh();
   return { ok: photo ? "Saved. The drone show opens her birthday." : "Saved." };
 }
+
+// ------------------------------------------------------------ rehearsal ---
+
+/** Plays the drone show or the whole midnight surprise on the frame now, without marking anything opened. */
+export async function rehearse(form: FormData) {
+  await requireAdmin();
+  const kind = text(form, "kind") === "surprise" ? "rehearse_surprise" : "rehearse_drone";
+  const { error } = await adminDb().from("live_events").insert({ kind, note: null });
+  if (error) throw new Error(error.message);
+}

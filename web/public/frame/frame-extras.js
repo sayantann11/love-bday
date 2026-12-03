@@ -158,7 +158,18 @@
       if (!d || !d.photo) return;
       droneCache = { v: d.v, photo: d.photo, name: d.name || "" };
       store.set("frame.drone", JSON.stringify(droneCache));
+      prepareDrone();
     }, function () { droneLoading = false; });
+  }
+  // Analysing the photo takes a second or two on an old phone. Do it well before midnight (the
+  // day before her birthday and on the day), so the show starts the moment the countdown ends.
+  var dronePrepared = null;
+  function prepareDrone() {
+    if (!droneReady() || dronePrepared === droneCache.photo) return;
+    var s = C.settings(), b = s && s.birthday_date ? C.nextBirthday(s.birthday_date, C.now()) : null;
+    if (!demo && !(b && b.days <= 1)) return;
+    dronePrepared = droneCache.photo;
+    setTimeout(function () { if (window.DroneShow.prepare) window.DroneShow.prepare(droneCache.photo); }, demo ? 0 : 4000);
   }
 
   // Plays the show into `holder`. Loops for a standalone view, or ends after the portrait is held
@@ -166,14 +177,19 @@
   function mountDrone(holder, opts) {
     var canvas = el("canvas", "drone-canvas");
     holder.appendChild(canvas);
-    return window.DroneShow.create(canvas, {
+    var show = window.DroneShow.create(canvas, {
       photo: droneCache.photo,
       name: droneCache.name,
       sound: true,
       loop: !!opts.loop,
       endAt: opts.endAt || null,
-      onEnd: opts.onEnd
+      onEnd: opts.onEnd,
+      onReady: opts.onReady
     });
+    // Remember how far the show had to step down on this phone (shown on the dashboard).
+    var stop = show.stop;
+    show.stop = function () { if (C.setHealth && show.quality) C.setHealth("quality", show.quality()); stop(); };
+    return show;
   }
 
   function openDrone(tries) {
@@ -184,7 +200,9 @@
     var close = el("button", "xclose", "×");
     close.setAttribute("aria-label", "Close");
     node.appendChild(close);
-    var show = mountDrone(node, { loop: true });
+    var show = mountDrone(node, { loop: true, onReady: function (ok) {
+      if (!ok) { closeScreen(); C.toast("Couldn't read the drone-show photo. Try uploading it again."); }
+    } });
     on(close, "click", function (e) { e.stopPropagation(); closeScreen(); });
     on(node, "click", function () { show.setSound(true); show.reveal(); });
     openScreen(node, function () { show.stop(); });
@@ -276,7 +294,10 @@
         celebrate();
         later(function () { if (droneShow) droneShow.stop(); droneShow = null; remove(holder); }, 1600);
       }
-      droneShow = mountDrone(holder, { endAt: 19.3, onEnd: end });
+      // If the photo can't be read, go straight to the fireworks instead of an empty sky.
+      droneShow = mountDrone(holder, { endAt: 19.3, onEnd: end, onReady: function (ok) { if (!ok) end(); } });
+      // Safety net: whatever happens to the animation, move on after 40 s.
+      later(end, 40000);
       vibrate([80, 60, 80]);
       // First tap jumps to the reveal, the next one moves on.
       skip = function () {
@@ -414,7 +435,7 @@
         hint.textContent = "";
         C.confetti(7000);
         vibrate([60, 40, 120]);
-        markOpened(gift);
+        if (!(opts && opts.demo)) markOpened(gift);
         updateGiftButton();
         setTimeout(function () { wrap.classList.add("gone"); card.classList.add("show"); }, 900);
       }
@@ -437,10 +458,23 @@
   function checkEvents() {
     var evs = (C.state() && C.state().events) || [];
     evs.forEach(function (e) {
-      if (e.created_at > lastEvent) { hugQueue.push(e); lastEvent = e.created_at; }
+      if (e.created_at <= lastEvent) return;
+      lastEvent = e.created_at;
+      if (e.kind === "rehearse_drone" || e.kind === "rehearse_surprise") rehearse(e.kind);
+      else hugQueue.push(e);
     });
     store.set("frame.lastEvent", lastEvent);
     if (C.feature("hugs")) playNextHug(); else hugQueue = [];
+  }
+
+  // A rehearsal sent from the dashboard: plays on the real phone exactly as it will at midnight, but
+  // like ?demo= it marks nothing as opened and doesn't use up the real surprise.
+  function rehearse(kind) {
+    if (surpriseRunning) return;
+    if (C.messageOpen()) return;
+    closeScreen();
+    if (kind === "rehearse_drone") openDrone();
+    else startSurprise({ countdown: true, demo: true });
   }
 
   var HUG = {
@@ -1349,6 +1383,7 @@
   // -------------------------------------------------------------- wiring ---
   C.on("state", function () {
     refreshDrone();
+    prepareDrone();
     renderBedtime();
     checkEvents();
     renderWeather();
