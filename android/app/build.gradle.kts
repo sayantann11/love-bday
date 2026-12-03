@@ -25,7 +25,7 @@ android {
         versionCode = 3
         versionName = "1.2.0"
 
-        buildConfigField("String", "FRAME_URL", "\"${cfg("frameUrl", "https://love-bday-nine.vercel.app/frame")}\"")
+        buildConfigField("String", "FRAME_URL", "\"${cfg("frameUrl", "https://ishu-turns-26.vercel.app/frame")}\"")
         // Fallback only. Set your own PIN over adb (see docs/android-setup.md).
         buildConfigField("String", "EXIT_PIN", "\"${cfg("exitPin", "2580")}\"")
         // portrait | landscape | sensor

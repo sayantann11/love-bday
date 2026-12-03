@@ -16,7 +16,7 @@ The bot also messages you when she long-presses the heart ("💗 Ishu is thinkin
 ## Setup (once)
 
 1. In Telegram, open **@BotFather**, send `/newbot`, pick a name (e.g. *Our Little Window*) and a username ending in `bot`. BotFather replies with a token like `123456:ABC…`.
-2. In Vercel, go to **love-bday → Settings → Environment Variables** and add `TELEGRAM_BOT_TOKEN` = that token (Production). `TELEGRAM_WEBHOOK_SECRET` is already set.
+2. In Vercel, go to **ishu-turns-26 → Settings → Environment Variables** and add `TELEGRAM_BOT_TOKEN` = that token (Production). `TELEGRAM_WEBHOOK_SECRET` is already set.
 3. Redeploy (Deployments → ⋯ → Redeploy), or ask Claude to.
 4. Dashboard → **Settings → Telegram bot → Connect Telegram**.
 5. Open your bot in Telegram and send it anything. While no admin chat is configured, it replies `Setup mode. Your chat ID is 123456789`.

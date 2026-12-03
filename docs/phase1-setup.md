@@ -41,7 +41,7 @@ Everything below is done once, by hand, in web consoles. Takes about 15 minutes.
     | `SUPABASE_ANON_KEY` | from step 7 |
     | `SUPABASE_SERVICE_ROLE_KEY` | from step 7 |
     | `ADMIN_EMAIL` | `<ADMIN_EMAIL>` (same as step 6) |
-    | `NEXT_PUBLIC_SITE_URL` | your Vercel URL, e.g. `https://love-bday.vercel.app` |
+    | `NEXT_PUBLIC_SITE_URL` | your Vercel URL, e.g. `https://ishu-turns-26.vercel.app` |
     | `TELEGRAM_*` | leave empty until Phase 3 |
 13. **Deploy**. If you set `NEXT_PUBLIC_SITE_URL` after the first deploy, redeploy once.
 
