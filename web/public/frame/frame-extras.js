@@ -23,11 +23,8 @@
   }
   function on(node, ev, fn) { node.addEventListener(ev, fn); return node; }
   function remove(node) { if (node && node.parentNode) node.parentNode.removeChild(node); }
-  var store = {
-    get: function (k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } },
-    set: function (k, v) { try { window.localStorage.setItem(k, v); } catch (e) { /* ignore */ } },
-    json: function (k, fb) { try { var v = store.get(k); return v ? JSON.parse(v) : fb; } catch (e) { return fb; } }
-  };
+  // frame.js's store: during a test clock it keeps everything apart and throws it away afterwards.
+  var store = C.store;
   function extras() { var s = C.state(); return (s && s.extras) || {}; }
   function sender() { var s = C.settings(); return (s && s.sender_name) || "Sayantan"; }
   function istSecondOfDay(d) { return Math.floor(((d.getTime() + IST_OFFSET_MS) % 86400000) / 1000); }
@@ -1363,7 +1360,7 @@
     });
     on(send, "click", function () {
       if (!dataUrl) return;
-      if (demo) { note.textContent = "Demo: not sent."; return; }
+      if (demo || C.testing()) { note.textContent = (demo ? "Demo" : "Test") + ": not sent."; return; }
       send.disabled = true; retake.disabled = true;
       note.textContent = "Sending…";
       C.api("/api/frame/selfie", { method: "POST", json: { image: dataUrl } }).then(function (res) {

@@ -6,7 +6,9 @@ import { requireAdmin } from "@/lib/auth";
 import { adminDb } from "@/lib/supabase/admin";
 import { bucket } from "@/lib/storage";
 import { processImage } from "@/lib/media";
-import type { NoteKind } from "@/lib/notes";
+import { todayIst, type NoteKind } from "@/lib/notes";
+import { getSettings } from "@/lib/settings";
+import { nextBirthday } from "@/lib/time";
 
 export type FormState = { ok?: string; error?: string };
 
@@ -321,4 +323,33 @@ export async function rehearse(form: FormData) {
   const kind = text(form, "kind") === "surprise" ? "rehearse_surprise" : "rehearse_drone";
   const { error } = await adminDb().from("live_events").insert({ kind, note: null });
   if (error) throw new Error(error.message);
+}
+
+/**
+ * Starts the test clock: the frame behaves as if it were `moment` ("eve" = 23:58:30 the night before
+ * her birthday, "day" = 09:00 on the day), running on from there for up to two hours.
+ */
+export async function startTestClock(form: FormData) {
+  await requireAdmin();
+  const settings = await getSettings();
+  const b = nextBirthday(settings.birthday_date);
+  const birthday = new Date(Date.parse(todayIst() + "T00:00:00Z") + b.days * 86_400_000).toISOString().slice(0, 10);
+  const at =
+    text(form, "moment") === "day"
+      ? new Date(`${birthday}T09:00:00+05:30`)
+      : new Date(Date.parse(`${birthday}T00:00:00+05:30`) - 90_000); // 23:58:30 the night before
+  const { error } = await adminDb()
+    .from("settings")
+    .update({ test_clock_at: at.toISOString(), test_clock_set_at: new Date().toISOString() })
+    .eq("id", 1);
+  if (error) throw new Error(error.message);
+  revalidatePath("/dashboard", "layout");
+}
+
+/** Stops the test clock. The frame goes back to the real time and forgets everything from the test. */
+export async function stopTestClock() {
+  await requireAdmin();
+  const { error } = await adminDb().from("settings").update({ test_clock_at: null, test_clock_set_at: null }).eq("id", 1);
+  if (error) throw new Error(error.message);
+  revalidatePath("/dashboard", "layout");
 }

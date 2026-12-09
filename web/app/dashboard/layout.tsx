@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { requireAdmin } from "@/lib/auth";
 import { signOut } from "@/app/login/actions";
+import { getSettings } from "@/lib/settings";
+import { frameClock } from "@/lib/test-clock";
+import { stopTestClock } from "./surprise-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +20,9 @@ const NAV = [
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   await requireAdmin();
+  const testing = await getSettings()
+    .then((s) => !!frameClock(s).test)
+    .catch(() => false);
   return (
     <div className="mx-auto max-w-4xl px-4 pb-16">
       <header className="flex flex-wrap items-center justify-between gap-3 py-6">
@@ -34,6 +40,14 @@ export default async function DashboardLayout({ children }: { children: React.Re
           </form>
         </nav>
       </header>
+      {testing && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-amber-100 px-4 py-2 text-sm text-amber-900">
+          <span>🧪 The frame is in test mode (pretending it&apos;s her birthday). Stop it before she sees the frame.</span>
+          <form action={stopTestClock}>
+            <button className="btn">Stop the test</button>
+          </form>
+        </div>
+      )}
       {children}
     </div>
   );

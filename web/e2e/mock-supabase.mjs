@@ -6,7 +6,8 @@
 //   ADMIN_EMAIL=admin@example.com npx next start -p 3055
 //   then open http://localhost:3055/frame#token=test-token-abcdefghijklmnopqrstuvwxyz
 //
-// Extra endpoints: GET /mock/hug?kind=hug|kiss|miss, GET /mock/stats (everything the frame wrote).
+// Extra endpoints: GET /mock/hug?kind=hug|kiss|miss, GET /mock/stats (everything the frame wrote),
+// GET /mock/testclock?at=ISO (start the dashboard's test clock at that moment; no `at` stops it).
 // Env: BDAY=YYYY-MM-DD, NIGHT_START/NIGHT_END=HH:MM:SS, BIRTHDAY_TODAY=1 (sets BDAY to today),
 // DRONE_PHOTO=/path/to/photo (enables the drone show; no photo is kept in the repo).
 import http from "node:http";
@@ -75,7 +76,7 @@ const S = {
     features: { birthday_mode: true, night_mode: true, thinking_of_you: true, countdown: true, drone: true },
     sender_name: "Sayantan", surprise_audio_path: "audio/v.wav", song_path: "audio/v.wav", song_title: "Tum Hi Ho",
     song_mode: "birthday", song_time: "20:00:00", weather_city: "Bengaluru", weather_lat: null, weather_lon: null,
-    quiz_reward: "One forehead kiss, redeemable anytime 💋", wishes_open: true, app_only: !!process.env.APP_ONLY, wish_code: "0123456789abcdef0123", updated_at: "x",
+    quiz_reward: "One forehead kiss, redeemable anytime 💋", wishes_open: true, app_only: !!process.env.APP_ONLY, wish_code: "0123456789abcdef0123", test_clock_at: null, test_clock_set_at: null, updated_at: "x",
   },
   photos: [
     { id: "p1", storage_path: "photos/a.jpg", width: 1080, height: 1920, caption: "Marine Drive", memory_date: "2023-03-12", sha256: "a", media_type: "image", video_path: null, duration_s: null },
@@ -131,6 +132,12 @@ http.createServer(async (req, res) => {
     return res.end();
   }
   if (p === "/mock/hug") { S.events.push({ id: id(), kind: u.searchParams.get("kind") || "hug", note: "from the test", created_at: new Date().toISOString() }); return json(res, { ok: true }); }
+  if (p === "/mock/testclock") {
+    const at = u.searchParams.get("at");
+    S.settings.test_clock_at = at ? new Date(at).toISOString() : null;
+    S.settings.test_clock_set_at = at ? new Date().toISOString() : null;
+    return json(res, { ok: true });
+  }
   if (p === "/mock/stats") return json(res, { patches: S.patches, posts: S.posts, answers: S.answers, messages: S.messages, selfies: S.selfies, uploads: S.uploads, wishes: S.wishes.length });
   if (p === "/rest/v1/devices" && req.method === "GET") return eqv(u, "token_hash") === HASH ? json(res, { id: "dev-1", name: "frame" }) : json(res, { code: "PGRST116" }, 406);
   if (p === "/rest/v1/devices") return json(res, []);
