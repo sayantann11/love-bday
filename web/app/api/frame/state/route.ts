@@ -2,8 +2,8 @@ import { authenticateDevice, unauthorized } from "@/lib/device-auth";
 import { adminDb } from "@/lib/supabase/admin";
 import { getSettings } from "@/lib/settings";
 import { signPaths } from "@/lib/storage";
-import { nextBirthday } from "@/lib/time";
-import { dailyNote, NOTE_COLUMNS, todayIst, type Note } from "@/lib/notes";
+import { frameDay, nextBirthday } from "@/lib/time";
+import { dailyNote, frameDayIst, NOTE_COLUMNS, type Note } from "@/lib/notes";
 import { currentWeather } from "@/lib/weather";
 import { parseHealth } from "@/lib/devices";
 import { frameClock } from "@/lib/test-clock";
@@ -72,7 +72,7 @@ export async function GET(request: Request) {
   const notes = notesRes.data as Note[];
   const of = (kind: Note["kind"]) => notes.filter((n) => n.kind === kind);
   const gift = of("gift").at(-1) ?? null;
-  const today = todayIst(now);
+  const today = frameDayIst(now); // doors open when the frame's day starts, at 06:00 IST
   // Birthday-week doors: locked ones carry only their date, so nothing is spoiled early.
   const advent = of("advent")
     .filter((n) => !!n.shown_on)
@@ -129,7 +129,7 @@ export async function GET(request: Request) {
       test_clock: clock.test,
       device: { id: device.id, name: device.name },
       settings,
-      birthday: nextBirthday(settings.birthday_date, now),
+      birthday: nextBirthday(settings.birthday_date, frameDay(now)),
       photos: photos.map((p) => ({
         id: p.id,
         url: urls.get(p.storage_path) ?? null,

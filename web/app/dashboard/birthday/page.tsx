@@ -39,8 +39,8 @@ export default async function BirthdayPage() {
       <div>
         <h1 className="font-serif text-2xl">Birthday surprise</h1>
         <p className="mt-1 text-sm text-stone-600">
-          {b.isToday ? "It's today! 🎂" : `${b.days} day${b.days === 1 ? "" : "s"} to go.`} At 23:59:50 the night before, the
-          frame wakes up, counts down 10…1, then the drone show, fireworks, your voice note, the reasons, the gift, and
+          {b.isToday ? "It's today! 🎂" : `${b.days} day${b.days === 1 ? "" : "s"} to go.`} At 05:59:50 on her birthday (a day
+          starts at 6 AM, when she gets home), the frame counts down 10…1, then the drone show, fireworks, your voice note, the reasons, the gift, and
           finally the wishes from friends and family.
         </p>
       </div>
@@ -57,7 +57,7 @@ export default async function BirthdayPage() {
       <section className="card space-y-2 text-sm">
         <span className="label">Rehearse on the real frame</span>
         <p>
-          Plays on the phone itself within about 10 seconds, exactly as it will at midnight, so you can check the drone
+          Plays on the phone itself within about 10 seconds, exactly as it will on her birthday morning, so you can check the drone
           show runs smoothly on it. Like the demos, it marks nothing as opened and the real surprise still plays on the
           night. Don&apos;t press it if she might be looking at the frame.
         </p>
@@ -68,7 +68,7 @@ export default async function BirthdayPage() {
           </form>
           <form action={rehearse}>
             <input type="hidden" name="kind" value="surprise" />
-            <button className="btn">🎆 Play the whole midnight surprise</button>
+            <button className="btn">🎆 Play the whole birthday surprise</button>
           </form>
         </div>
       </section>
@@ -100,7 +100,7 @@ export default async function BirthdayPage() {
         <div className="flex flex-wrap gap-2">
           <form action={startTestClock}>
             <input type="hidden" name="moment" value="eve" />
-            <button className="btn">🌙 Start at 23:58 the night before</button>
+            <button className="btn">🌙 Start at 5:58 AM on her birthday</button>
           </form>
           <form action={startTestClock}>
             <input type="hidden" name="moment" value="day" />
@@ -128,7 +128,7 @@ export default async function BirthdayPage() {
         <div>
           <h2 className="font-serif text-xl">Birthday-week calendar</h2>
           <p className="mt-1 text-sm text-stone-600">
-            One door a day for the seven days before her birthday. Each door unlocks at midnight (IST) and stays locked
+            One door a day for the seven days before her birthday. Each door unlocks at 6 AM (IST) and stays locked
             until then. Preview with <code>?demo=advent</code>.
           </p>
         </div>

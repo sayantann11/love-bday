@@ -96,7 +96,7 @@ export async function saveSurpriseAudio(_prev: FormState, form: FormData): Promi
   if (error) return { error: error.message };
   if (old?.surprise_audio_path && old.surprise_audio_path !== path) await removeFiles([old.surprise_audio_path]);
   refresh();
-  return { ok: clear ? "Removed." : "Saved. It plays at midnight on her birthday." };
+  return { ok: clear ? "Removed." : "Saved. It plays at 6 AM on her birthday." };
 }
 
 export async function saveGift(_prev: FormState, form: FormData): Promise<FormState> {
@@ -326,8 +326,8 @@ export async function rehearse(form: FormData) {
 }
 
 /**
- * Starts the test clock: the frame behaves as if it were `moment` ("eve" = 23:58:30 the night before
- * her birthday, "day" = 09:00 on the day), running on from there for up to two hours.
+ * Starts the test clock: the frame behaves as if it were `moment` ("eve" = 05:58:30 on her birthday,
+ * 90 s before the frame's day starts at 06:00, "day" = 09:00 on the day), running on for up to two hours.
  */
 export async function startTestClock(form: FormData) {
   await requireAdmin();
@@ -337,7 +337,7 @@ export async function startTestClock(form: FormData) {
   const at =
     text(form, "moment") === "day"
       ? new Date(`${birthday}T09:00:00+05:30`)
-      : new Date(Date.parse(`${birthday}T00:00:00+05:30`) - 90_000); // 23:58:30 the night before
+      : new Date(Date.parse(`${birthday}T06:00:00+05:30`) - 90_000); // 05:58:30 on her birthday
   const { error } = await adminDb()
     .from("settings")
     .update({ test_clock_at: at.toISOString(), test_clock_set_at: new Date().toISOString() })

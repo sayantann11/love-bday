@@ -104,7 +104,7 @@ Tap ✨ to open it. Items only appear when they have content.
 ### Birthday
 25. **Drone show** → Dashboard → Birthday → **Play the drone show** → plays on the phone: drones
     rise, form a globe, then her face and "ISHU", with fireworks and sound. Tap × to close.
-26. **Whole midnight surprise** → **Play the whole midnight surprise** → 10…1 countdown, drone
+26. **Whole birthday surprise** → **Play the whole birthday surprise** → 10…1 countdown, drone
     show, fireworks, "Happy Birthday", your voice note, the reasons over photos, the song, then the
     gift. Afterwards the Birthday page still shows the gift as not opened.
 27. **Smooth enough?** → Dashboard → Devices: the health line says which quality the drone show ran

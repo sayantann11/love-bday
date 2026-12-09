@@ -4,7 +4,7 @@ Every feature can be switched off in **Dashboard → Settings → Features**.
 
 ## Birthday (Dashboard → Birthday)
 
-- **Midnight surprise**: at 23:59:50 IST the night before her birthday the frame counts down 10…1, then fireworks, "Happy Birthday", your voice note (upload it on the Birthday page), the "reasons I love you" over your photos, the song, then the gift. If the frame was off at midnight it plays during the first 15 minutes of the day instead.
+- **Birthday surprise**: at 05:59:50 IST on the morning of her birthday (a "day" starts at 6 AM) the frame counts down 10…1, then fireworks, "Happy Birthday", your voice note (upload it on the Birthday page), the "reasons I love you" over your photos, the song, then the gift. If the frame was off at midnight it plays during the first 15 minutes of the day instead.
 - **Reasons**: one per line on the Birthday page, or `/reason text` in Telegram.
 - **Gift**: a photo and a note she unwraps by tapping the box three times. The 🎁 button appears on her birthday.
 - **Wishes wall** (Dashboard → Wishes): send the share link to her friends and family. Each person leaves a message, and optionally a photo and a voice note (recorded right on the page). On her birthday, from 8 AM, the frame plays every wish one after another, and they stay in the ✨ menu all day. You can hide or delete any wish, close the link, or make a new one. Each new wish is sent to your Telegram.
@@ -48,7 +48,7 @@ After deploying, press **Reconnect Telegram** in Settings once so the new comman
 
 ## Drone-show portrait (opens her birthday)
 
-At midnight on her birthday, right after the 10…1 countdown, thousands of tiny drones rise from behind a
+At 6 AM on her birthday, right after the 10…1 countdown, thousands of tiny drones rise from behind a
 city skyline, swirl into a turning globe, then form her face with her name written in drones underneath
 and fireworks (with sound) around it. After about 11 seconds of holding the portrait it fades into the
 usual fireworks, voice note, reasons, gift, and then the wishes from friends and family.

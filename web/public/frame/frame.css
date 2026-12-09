@@ -145,10 +145,13 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 #night .night-moon { font-size: 18px; opacity: 0.7; margin-bottom: 14px; letter-spacing: 0.04em; }
 
 #apps-btn { right: 30px; width: 56px; height: 56px; bottom: 192px; font-size: 24px; }
-#apps-btn .dot, .tile-icon .dot {
+#apps-btn .dot, #day-btn .dot, .tile-icon .dot {
   position: absolute; top: 6px; right: 6px; width: 12px; height: 12px; border-radius: 50%;
   background: #ff4d73; border: 2px solid #fff;
 }
+#day-btn { right: 30px; width: 56px; height: 56px; bottom: 268px; font-size: 24px; }
+#day-btn .num { position: absolute; left: -4px; top: -4px; min-width: 20px; height: 20px; line-height: 20px; border-radius: 10px; background: #ff4d73; color: #fff; font-style: normal; font-size: 12px; font-weight: 700; text-align: center; }
+#day-btn .dot { position: absolute; right: 2px; top: 2px; }
 #gift-btn { right: 30px; width: 56px; height: 56px; bottom: 344px; font-size: 26px; -webkit-animation: beat 1.6s ease-in-out infinite; animation: beat 1.6s ease-in-out infinite; background: rgba(255,209,102,0.25); }
 #song-btn { right: 30px; width: 56px; height: 56px; font-size: 24px; bottom: 268px; }
 

@@ -37,7 +37,7 @@ Everything in this phase is on the website, so it reaches the frame without rein
 - Overview and Devices show each frame's health line, including its last error.
 - An amber warning on the Overview when the frame hasn't checked in for 10 minutes, with what to do.
 - "Online" means the same thing everywhere now (checked in within 90 s).
-- Birthday page: **Rehearse on the real frame** buttons play the drone show or the whole midnight
+- Birthday page: **Rehearse on the real frame** buttons play the drone show or the whole birthday
   surprise on the phone itself, marking nothing as opened.
 - A friendly "This page didn't load / Try again" card instead of a blank page when the database is
   slow, and a plain "Nothing here" page for broken links.
@@ -53,7 +53,7 @@ before or after the deploy.
 2. Dashboard → **Birthday** → **Play the drone show**. Within about 10 s it plays on the phone. Watch
    that it moves smoothly. Close it with the ×. Then check Devices again: the health line now says
    which quality the drone show ran at.
-3. **Play the whole midnight surprise**: the 10…1 countdown, drone show, fireworks, voice note,
+3. **Play the whole birthday surprise**: the 10…1 countdown, drone show, fireworks, voice note,
    reasons, gift. Afterwards the gift is still unopened for the real night (Birthday page shows it
    wasn't opened).
 4. Turn the router off for a minute: the "Offline" banner appears after about 20 s and goes away
@@ -80,12 +80,12 @@ Do this once with the frame in its final spot, plugged into its charger. About 4
 - [ ] A video slide plays with sound.
 - [ ] Touch targets are easy to hit through any glass or acrylic in the frame.
 
-**Drone show and midnight surprise**
+**Drone show and birthday surprise**
 - [ ] Dashboard → Birthday → **Play the drone show**: it starts within ~10 s, the portrait forms and
       holds without obvious stutter, the fireworks sound plays.
 - [ ] Devices page afterwards: note the quality step. "full quality" or "lighter" is fine.
       "lightest" means the phone struggled; tell Claude and it can simplify further.
-- [ ] **Play the whole midnight surprise** once from start to finish, with the volume where it will be
+- [ ] **Play the whole birthday surprise** once from start to finish, with the volume where it will be
       on the night. Check the voice note is loud enough.
 
 **Wi-Fi and power**
@@ -129,5 +129,5 @@ it, then go through this list. Each item has where to look.
 - [ ] Birthday page: drone-show photo set, reasons written, voice note uploaded, gift wrapped.
 - [ ] Do not press the rehearsal buttons after she has the frame.
 - [ ] Phone volume up.
-- [ ] At 23:59:50 IST the countdown starts by itself. If the frame was off and comes back within 15
-      minutes after midnight, the surprise still plays.
+- [ ] At 05:59:50 IST on the 16th the countdown starts by itself. If the frame was off and comes back within 15
+      minutes after 6 AM, the surprise still plays.
