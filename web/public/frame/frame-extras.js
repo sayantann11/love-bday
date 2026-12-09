@@ -1152,7 +1152,10 @@
       void card.offsetWidth;
       card.classList.add("in");
       count.textContent = i + " / " + list.length;
-      var readMs = Math.min(16000, 6000 + (w.body || "").length * 45);
+      // Long wishes get more time and scroll by themselves (about 25 characters a second).
+      var readMs = Math.min(70000, Math.max(6000, 6000 + (w.body || "").length * (w.body && w.body.length > 400 ? 40 : 45)));
+      if ((w.body || "").length <= 400) readMs = Math.min(16000, readMs);
+      scrollWords(words, readMs);
       if (w.audio_url) {
         audio = new Audio();
         audio.src = w.audio_url;
@@ -1168,6 +1171,20 @@
         var nx = list[i];
         if (nx && nx.image_url) C.preload(nx.image_url).catch(function () {});
       }
+    }
+    // If the words don't fit the screen, drift them upward so every line gets read.
+    function scrollWords(words, ms) {
+      setTimeout(function () {
+        var extra = words.scrollHeight - words.clientHeight;
+        if (extra <= 4) return;
+        var start = Date.now(), from = 1500, run = Math.max(1000, ms - 3000);
+        (function step() {
+          if (!words.parentNode) return;
+          var t = (Date.now() - start - from) / run;
+          words.scrollTop = Math.max(0, Math.min(1, t)) * extra;
+          if (t < 1) requestAnimationFrame(step);
+        })();
+      }, 400);
     }
     function finish() {
       stage.innerHTML = "";

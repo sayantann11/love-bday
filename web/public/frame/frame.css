@@ -374,11 +374,13 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .wish-card { position: absolute; top: 0; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; opacity: 0; -webkit-transition: opacity 0.8s; transition: opacity 0.8s; overflow: hidden; }
 .wish-card.in { opacity: 1; }
 .wish-bg { position: absolute; top: -6%; left: -6%; right: -6%; bottom: -6%; background-size: cover; background-position: center; -webkit-filter: blur(22px) brightness(0.45); filter: blur(22px) brightness(0.45); }
-.wish-img { position: relative; max-width: 88%; max-height: 52%; border-radius: 14px; box-shadow: 0 10px 40px rgba(0,0,0,0.5); margin-bottom: 22px; }
-.wish-words { position: relative; max-width: 88%; text-align: center; }
+.wish-img { position: relative; max-width: 88%; max-height: 44%; object-fit: contain; border-radius: 14px; box-shadow: 0 10px 40px rgba(0,0,0,0.5); margin-bottom: 22px; }
+.wish-words { position: relative; max-width: 88%; max-height: 62%; overflow: hidden; text-align: center; }
+.wish-img + .wish-words { max-height: 40%; }
 .wish-body { font-size: 28px; line-height: 1.35; text-shadow: 0 2px 10px rgba(0,0,0,0.5); white-space: pre-wrap; }
 .wish-words.over .wish-body { font-size: 22px; }
 .wish-body.long { font-size: 19px; }
+.wish-words.over .wish-body.long { font-size: 17px; line-height: 1.32; }
 .wish-note { margin-top: 12px; font-size: 15px; color: #ffe08a; }
 .wish-from { margin-top: 16px; font-size: 22px; color: #ff9fb3; }
 
