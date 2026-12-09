@@ -109,7 +109,7 @@ export default function SettingsForm({ settings: s }: { settings: Settings }) {
           </div>
         </div>
         <p className="text-xs text-stone-500">
-          On her birthday it also plays right after the midnight surprise. She can tap ♪ to stop it.
+          On her birthday it also plays right after the birthday surprise. She can tap ♪ to stop it.
         </p>
       </section>
 

@@ -57,7 +57,7 @@ export function ReasonsForm({ reasons }: { reasons: string[] }) {
         placeholder={"The way you laugh at your own jokes\nHow you hold my hand in crowds\n…"}
         onChange={(e) => setCount(e.target.value.split("\n").filter((l) => l.trim()).length)} />
       <p className="text-xs text-stone-500">
-        After the midnight countdown, each reason shows over one of your photos for 7 seconds. 26 for her 26th, but any number works.
+        After the 6 AM countdown, each reason shows over one of your photos for 7 seconds. 26 for her 26th, but any number works.
       </p>
       <Status state={state} />
       <button className="btn-primary" disabled={pending}>{pending ? "Saving…" : "Save reasons"}</button>
@@ -71,7 +71,7 @@ export function SurpriseVoiceForm({ current }: { current: string | null }) {
   return (
     <form action={action} className="card space-y-3">
       <span className="label">Midnight voice note</span>
-      <p className="text-sm text-stone-600">Plays the moment the clock hits 00:00 on her birthday, with the fireworks.</p>
+      <p className="text-sm text-stone-600">Plays the moment the clock hits 06:00 on her birthday, with the fireworks.</p>
       {current && <audio controls preload="none" src={current} className="w-full" />}
       <Upload kind="audio" name="audio_path" label={current ? "Replace with" : "Voice note"} accept="audio/*" onBusy={setBusy} />
       <Status state={state} />
@@ -202,7 +202,7 @@ export function DroneForm({ photo, name }: { photo: string | null; name: string 
     <form action={action} className="card space-y-3">
       <span className="label">Drone-show portrait</span>
       <p className="text-sm text-stone-600">
-        The first thing she sees at midnight: drones rise over a city skyline, swirl into a globe, then form her face with
+        The first thing she sees at 6 AM on her birthday: drones rise over a city skyline, swirl into a globe, then form her face with
         her name underneath and fireworks around it. Then the fireworks, your voice note, the reasons, the gift and the
         wishes follow. A head-and-shoulders photo works best; a cut-out (transparent background) works best of all.
         Preview with <code>?demo=drone</code>.

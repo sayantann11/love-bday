@@ -1,6 +1,6 @@
 import "server-only";
 import { adminDb } from "@/lib/supabase/admin";
-import { TIMEZONE } from "@/lib/time";
+import { frameDay, TIMEZONE } from "@/lib/time";
 
 export type NoteKind = "reason" | "letter" | "morning" | "gift" | "quiz" | "scratch" | "secret" | "question" | "advent" | "bedtime";
 export const NOTE_KINDS: NoteKind[] = ["reason", "letter", "morning", "gift", "quiz", "scratch", "secret", "question", "advent", "bedtime"];
@@ -23,6 +23,11 @@ export const NOTE_COLUMNS = "id, kind, title, body, options, image_path, audio_p
 
 export function todayIst(now = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: TIMEZONE }).format(now);
+}
+
+/** The frame's date: a day starts at 06:00 IST, so before that it is still yesterday. */
+export function frameDayIst(now = new Date()): string {
+  return todayIst(frameDay(now));
 }
 
 /**

@@ -8,6 +8,9 @@
   var POLL_MS = 10000;
   var POLL_OFFLINE_MS = 15000;
   var IST_OFFSET_MS = 330 * 60000; // Asia/Kolkata, UTC+5:30, no DST
+  // A "day" (the birthday countdown, the doors, the surprise) starts at 06:00 IST, when she gets home.
+  // Keep in step with DAY_START_MS in web/lib/time.ts.
+  var DAY_START_MS = 6 * 3600000;
   var HOLD_MS = 1000;
   var WAKE_MS = 60000;
   var DAY_BRIGHTNESS = 0.8;
@@ -117,6 +120,8 @@
     var x = new Date(d.getTime() + IST_OFFSET_MS);
     return { y: x.getUTCFullYear(), m: x.getUTCMonth() + 1, d: x.getUTCDate(), h: x.getUTCHours(), min: x.getUTCMinutes(), dow: x.getUTCDay() };
   }
+  // The calendar date as the frame counts days: before 06:00 it is still yesterday.
+  function fday(d) { return ist(new Date(d.getTime() - DAY_START_MS)); }
   function dayNo(y, m, d) { return Math.round(Date.UTC(y, m - 1, d) / 86400000); }
   function pad(n) { return n < 10 ? "0" + n : String(n); }
   function parseDate(s) { var p = String(s).split("-"); return { y: +p[0], m: +p[1], d: +p[2] }; }
@@ -126,13 +131,13 @@
     return start < end ? (x >= start && x < end) : (x >= start || x < end);
   }
   function nextBirthday(birthday, d) {
-    var b = parseDate(birthday), t = ist(d), today = dayNo(t.y, t.m, t.d), year = t.y;
+    var b = parseDate(birthday), t = fday(d), today = dayNo(t.y, t.m, t.d), year = t.y;
     if (dayNo(year, b.m, b.d) < today) year += 1;
     var days = dayNo(year, b.m, b.d) - today;
     return { days: days, turning: year - b.y, isToday: days === 0 };
   }
   function daysUntil(date, d) {
-    var x = parseDate(date), t = ist(d);
+    var x = parseDate(date), t = fday(d);
     return dayNo(x.y, x.m, x.d) - dayNo(t.y, t.m, t.d);
   }
   function ordinal(n) {
@@ -310,7 +315,7 @@
   function rawPhotos() { return ((state && state.photos) || []).filter(function (p) { return !!p.url; }); }
   function yearsAgoToday(p) {
     if (!p.memory_date || !feature("on_this_day")) return 0;
-    var m = parseDate(p.memory_date), t = ist(now());
+    var m = parseDate(p.memory_date), t = fday(now());
     return m.m === t.m && m.d === t.d && m.y < t.y ? t.y - m.y : 0;
   }
   // "On this day" photos come back every third slide.
@@ -831,6 +836,7 @@
     name: name,
     now: now,
     ist: ist,
+    fday: fday,
     parseDate: parseDate,
     dayNo: dayNo,
     nextBirthday: nextBirthday,

@@ -59,7 +59,7 @@ export default function Composer() {
         </label>
         {when === "schedule" && (
           <span className="flex items-center gap-2">
-            <input type="datetime-local" name="send_at" defaultValue="2026-12-16T00:00" className="input w-auto" />
+            <input type="datetime-local" name="send_at" defaultValue="2026-12-16T06:00" className="input w-auto" />
             <span className="text-xs text-stone-500">IST</span>
           </span>
         )}

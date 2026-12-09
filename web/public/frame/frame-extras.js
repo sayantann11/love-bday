@@ -27,7 +27,9 @@
   var store = C.store;
   function extras() { var s = C.state(); return (s && s.extras) || {}; }
   function sender() { var s = C.settings(); return (s && s.sender_name) || "Sayantan"; }
-  function istSecondOfDay(d) { return Math.floor(((d.getTime() + IST_OFFSET_MS) % 86400000) / 1000); }
+  // Seconds into the frame's day, which starts at 06:00 IST (see DAY_START_MS in frame.js).
+  var DAY_START_MS = 6 * 3600000;
+  function istSecondOfDay(d) { return Math.floor(((d.getTime() + IST_OFFSET_MS - DAY_START_MS) % 86400000) / 1000); }
   function todayKey() { var t = C.ist(C.now()); return t.y + "-" + t.m + "-" + t.d; }
   function shuffle(a) {
     a = a.slice();
@@ -1210,12 +1212,23 @@
   function adventVisible() {
     var doors = adventDoors();
     if (!doors.length || !C.feature("advent")) return false;
-    var last = C.parseDate(doors[doors.length - 1].date), t = C.ist(C.now());
+    var last = C.parseDate(doors[doors.length - 1].date), t = C.fday(C.now());
     return C.dayNo(t.y, t.m, t.d) <= C.dayNo(last.y, last.m, last.d) + 1;
   }
   function adventBadge() {
     return adventDoors().some(function (d) { return d.unlocked && !isOpened(d); });
   }
+  // The home-screen door: shows today's day of the birthday week and opens the doors.
+  function updateDayButton() {
+    var btn = $("day-btn"), doors = adventDoors(), n = 0;
+    doors.forEach(function (d, i) { if (d.unlocked) n = i + 1; });
+    btn.hidden = !(C.feature("advent") && n > 0 && adventVisible()) || C.messageOpen() || !!screen;
+    if (btn.hidden) return;
+    btn.querySelector(".num").textContent = String(n);
+    btn.querySelector(".dot").hidden = !adventBadge();
+    btn.setAttribute("aria-label", "Day " + n + " of " + doors.length);
+  }
+  on($("day-btn"), "click", function () { openAdvent(); });
   var DOOR_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   function openAdvent() {
     var shell = appShell("Birthday week", "advent-app");
@@ -1230,7 +1243,7 @@
       door.appendChild(el("span", "door-date", dt.d + " " + DOOR_MONTHS[dt.m - 1]));
       door.appendChild(el("span", "door-state", !d.unlocked ? "🔒" : isOpened(d) ? "❤" : "open me"));
       on(door, "click", function () {
-        if (!d.unlocked) { C.toast("This door opens on " + dt.d + " " + DOOR_MONTHS[dt.m - 1] + " ✨"); vibrate(20); return; }
+        if (!d.unlocked) { C.toast("This door opens on " + dt.d + " " + DOOR_MONTHS[dt.m - 1] + " at 6 AM ✨"); vibrate(20); return; }
         if (isOpened(d)) { readDoor(d, i); return; }
         door.classList.add("swing");
         vibrate(40);
@@ -1403,6 +1416,7 @@
     renderWeather();
     updateGiftButton();
     updateAppsButton();
+    updateDayButton();
   });
   C.on("tick", function (t) {
     checkSurprise();
@@ -1413,6 +1427,7 @@
     renderMoon();
     if (t.min % 5 === 0) updateGiftButton();
     updateAppsButton();
+    updateDayButton();
   });
   C.on("banner", function () {
     var x = extras();

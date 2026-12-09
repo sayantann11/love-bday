@@ -1,5 +1,16 @@
 export const TIMEZONE = "Asia/Kolkata";
 
+/**
+ * A "day" on the frame (the birthday countdown, the doors, the surprise) starts at 06:00 IST, when she
+ * gets home, not at midnight. Keep in step with DAY_START_MS in public/frame/frame.js.
+ */
+export const DAY_START_MS = 6 * 3_600_000;
+
+/** `now` moved back so that its IST calendar date is the frame's day. */
+export function frameDay(now = new Date()): Date {
+  return new Date(now.getTime() - DAY_START_MS);
+}
+
 /** "2026-12-16T00:00" typed in the dashboard means IST, not the server's zone. */
 export function istLocalToDate(value: string): Date {
   const withSeconds = value.length === 16 ? `${value}:00` : value;
