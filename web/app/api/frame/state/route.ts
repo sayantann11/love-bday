@@ -6,6 +6,7 @@ import { nextBirthday } from "@/lib/time";
 import { dailyNote, NOTE_COLUMNS, todayIst, type Note } from "@/lib/notes";
 import { currentWeather } from "@/lib/weather";
 import { parseHealth } from "@/lib/devices";
+import { frameClock } from "@/lib/test-clock";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,10 +20,13 @@ export async function GET(request: Request) {
   if (!device) return unauthorized();
 
   const db = adminDb();
-  const now = new Date();
+  const real = new Date();
+  const settings = await getSettings();
+  // Normally the real time. While a test is running (dashboard → Birthday), the moment being rehearsed.
+  const clock = frameClock(settings, real);
+  const now = clock.now;
 
-  const [settings, photosRes, messagesRes, notesRes, eventsRes, wishesRes, droneRes] = await Promise.all([
-    getSettings(),
+  const [photosRes, messagesRes, notesRes, eventsRes, wishesRes, droneRes] = await Promise.all([
     db
       .from("photos")
       .select("id, storage_path, width, height, caption, memory_date, sha256, media_type, video_path, duration_s")
@@ -43,7 +47,7 @@ export async function GET(request: Request) {
     db
       .from("live_events")
       .select("id, kind, note, created_at")
-      .gte("created_at", new Date(now.getTime() - EVENT_WINDOW_MS).toISOString())
+      .gte("created_at", new Date(real.getTime() - EVENT_WINDOW_MS).toISOString())
       .order("created_at", { ascending: true }),
     db
       .from("wishes")
@@ -108,7 +112,7 @@ export async function GET(request: Request) {
   // Best-effort heartbeat; never fail the frame because of it.
   const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null;
   const beat = {
-    last_seen_at: now.toISOString(),
+    last_seen_at: real.toISOString(),
     app_version: request.headers.get("x-app-version"),
     ip: forwarded,
   };
@@ -122,6 +126,7 @@ export async function GET(request: Request) {
   return Response.json(
     {
       server_time: now.toISOString(),
+      test_clock: clock.test,
       device: { id: device.id, name: device.name },
       settings,
       birthday: nextBirthday(settings.birthday_date, now),

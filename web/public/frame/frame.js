@@ -26,11 +26,49 @@
   function $(id) { return document.getElementById(id); }
 
   // ------------------------------------------------------------ storage ---
+  function rawGet(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } }
+  function rawSet(k, v) { try { window.localStorage.setItem(k, v); } catch (e) { /* full or blocked */ } }
+  // Test clock (dashboard → Birthday → "Test the whole birthday"): while it runs, everything the frame
+  // remembers ("surprise played", "gift opened", "wishes seen"…) goes under its own prefix and is thrown
+  // away afterwards, and nothing is sent back to the server, so the real birthday stays untouched.
+  var TEST_ID = rawGet("frame.testClock") || "";
+  var SHARED_KEYS = { "frame.token": 1, "frame.state": 1, "frame.outbox": 1, "frame.testClock": 1, "frame.lastEvent": 1, "frame.drone": 1 };
+  function key(k) { return TEST_ID && !SHARED_KEYS[k] ? "test." + TEST_ID + "." + k : k; }
   var store = {
-    get: function (k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } },
-    set: function (k, v) { try { window.localStorage.setItem(k, v); } catch (e) { /* full or blocked */ } },
+    get: function (k) { return rawGet(key(k)); },
+    set: function (k, v) { rawSet(key(k), v); },
     json: function (k, fallback) { try { var v = store.get(k); return v ? JSON.parse(v) : fallback; } catch (e) { return fallback; } }
   };
+  function clearTestKeys() {
+    try {
+      var ls = window.localStorage, drop = [];
+      for (var i = 0; i < ls.length; i++) { var k = ls.key(i); if (k && k.indexOf("test.") === 0) drop.push(k); }
+      drop.forEach(function (k) { ls.removeItem(k); });
+    } catch (e) { /* ignore */ }
+  }
+  // Starts or ends a test: remember it, forget the previous test's leftovers, and reload so every
+  // remembered flag is read again from the right place. Returns true if the page is reloading.
+  function switchTestClock(id) {
+    if (id === TEST_ID) return false;
+    clearTestKeys();
+    rawSet("frame.testClock", id);
+    if ((rawGet("frame.testClock") || "") !== id) return false; // storage blocked: don't loop
+    window.location.reload();
+    return true;
+  }
+  function renderTestBadge(t) {
+    var b = $("testbadge");
+    if (!t) { if (b) b.parentNode.removeChild(b); return; }
+    if (!b) {
+      b = document.createElement("div");
+      b.id = "testbadge";
+      b.style.cssText = "position:fixed;top:6px;left:50%;transform:translateX(-50%);z-index:9999;background:#b45309;color:#fff;" +
+        "font:600 12px/1.6 system-ui,sans-serif;padding:2px 10px;border-radius:10px;opacity:.85;pointer-events:none";
+      document.body.appendChild(b);
+    }
+    var x = ist(now());
+    b.textContent = "TEST MODE · " + x.d + " " + MONTHS[x.m - 1].slice(0, 3) + " " + pad(x.h) + ":" + pad(x.min);
+  }
 
   // ------------------------------------------------------------ health ---
   // A small report sent with every poll, so the dashboard can show how the frame is doing.
@@ -163,7 +201,11 @@
   }
 
   function saveOutbox() { store.set("frame.outbox", JSON.stringify(outbox.slice(-50))); }
-  function enqueue(item) { outbox.push(item); saveOutbox(); flushOutbox(); }
+  function enqueue(item) {
+    // During a test nothing is reported back (opened, reactions, answers), except "thinking of you".
+    if (TEST_ID && item.kind !== "ping") return;
+    outbox.push(item); saveOutbox(); flushOutbox();
+  }
 
   var flushing = false;
   function flushOutbox() {
@@ -228,7 +270,9 @@
   // If a poll never settles (and its timer is lost with it), start a new one.
   setInterval(function () { if (token && polling && Date.now() - pollStarted > POLL_STUCK_MS) poll(); }, 10000);
 
-  function applyState(s) {
+  function applyState(s, cached) {
+    // Only a fresh answer from the server starts or ends a test (the cached copy may predate it).
+    if (!cached && switchTestClock(s.test_clock ? String(s.test_clock.id) : "")) return;
     // Reuse still-fresh signed URLs for unchanged photos so the browser cache keeps hitting.
     var t = Date.now();
     (s.photos || []).forEach(function (p) {
@@ -428,6 +472,7 @@
     var d = now(), t = ist(d), s = settings();
     if (currentVideo && paused() && !currentVideo.paused) { try { currentVideo.pause(); } catch (e) { /* ignore */ } }
     var time = pad(t.h) + ":" + pad(t.min);
+    renderTestBadge(TEST_ID && state && state.test_clock ? state.test_clock : null);
     $("clock").textContent = time;
     $("date").textContent = DAYS[t.dow] + ", " + t.d + " " + MONTHS[t.m - 1];
     document.querySelector("#night .night-clock").textContent = time;
@@ -798,6 +843,8 @@
     floatHearts: floatHearts,
     burst: burst,
     enqueue: enqueue,
+    store: store,
+    testing: function () { return !!TEST_ID; },
     setBrightness: setBrightness,
     isNight: function () { return nightOn; },
     noteError: noteError,
@@ -827,7 +874,7 @@
       return;
     }
     $("pair").hidden = true;
-    if (state) applyState(state); // show cached photos/messages instantly, even offline
+    if (state) applyState(state, true); // show cached photos/messages instantly, even offline
     else renderEmpty();
     poll();
   }

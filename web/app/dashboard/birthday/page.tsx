@@ -3,7 +3,8 @@ import { getSettings } from "@/lib/settings";
 import { signPaths } from "@/lib/storage";
 import { NOTE_COLUMNS, todayIst, type Note } from "@/lib/notes";
 import { formatIst, nextBirthday } from "@/lib/time";
-import { deleteNote, rehearse, resetNote } from "../surprise-actions";
+import { deleteNote, rehearse, resetNote, startTestClock, stopTestClock } from "../surprise-actions";
+import { frameClock } from "@/lib/test-clock";
 import { DroneForm, GiftForm, NoteForm, ReasonsForm, SurpriseVoiceForm } from "../SurpriseForms";
 
 const DAY = 86_400_000;
@@ -30,6 +31,8 @@ export default async function BirthdayPage() {
   const b = nextBirthday(settings.birthday_date);
   const birthday = addDays(todayIst(), b.days);
   const week = [7, 6, 5, 4, 3, 2, 1].map((n) => addDays(birthday, -n));
+  const clock = frameClock(settings);
+  const test = clock.test ? { now: clock.now.toISOString(), ends_at: clock.test.ends_at } : null;
 
   return (
     <div className="space-y-6">
@@ -68,6 +71,43 @@ export default async function BirthdayPage() {
             <button className="btn">🎆 Play the whole midnight surprise</button>
           </form>
         </div>
+      </section>
+
+      <section className="card space-y-3 text-sm">
+        <span className="label">Test the whole birthday on the frame</span>
+        <p>
+          Makes the frame believe it is already her birthday, so you can watch everything happen on the phone exactly
+          as it will on the night: the countdown, drone show, fireworks, your voice note, the reasons, the gift, and
+          then the wishes from friends and family. On the 16th itself you&apos;ll also see the birthday greeting, the
+          gift button, the Wishes app and all seven doors open.
+        </p>
+        <p>
+          While the test runs the frame shows an orange <b>TEST MODE</b> tag and sends nothing back, so nothing gets
+          marked as opened. When you stop it (or after two hours on its own) the frame goes back to today and forgets
+          the test, so the real birthday is still a complete surprise. It can take up to a minute to start or stop.
+        </p>
+        {test ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-amber-50 p-3 text-amber-900">
+            <span>
+              🧪 Test running. The frame thinks it&apos;s <b>{formatIst(test.now)}</b>. It stops by itself at{" "}
+              {formatIst(test.ends_at)}.
+            </span>
+            <form action={stopTestClock}>
+              <button className="btn">Stop the test</button>
+            </form>
+          </div>
+        ) : null}
+        <div className="flex flex-wrap gap-2">
+          <form action={startTestClock}>
+            <input type="hidden" name="moment" value="eve" />
+            <button className="btn">🌙 Start at 23:58 the night before</button>
+          </form>
+          <form action={startTestClock}>
+            <input type="hidden" name="moment" value="day" />
+            <button className="btn">🎂 Jump to 9 am on her birthday</button>
+          </form>
+        </div>
+        <p className="text-stone-500">Only do this while she can&apos;t see the frame.</p>
       </section>
 
       <DroneForm photo={drone?.photo ?? null} name={drone?.name ?? "ISHU"} />
